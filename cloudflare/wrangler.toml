@@ -1,0 +1,22 @@
+name = "libreria-analizador-api"
+main = "src/index.js"
+compatibility_date = "2026-11-18"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/index.html", "/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "libreria-analizador"
+database_id = "3daee170-d308-42ac-97a2-c83b2fac237b"
+migrations_dir = "migrations"
+
+[[services]]
+binding = "POS"
+service = "punto-aparte-pos"
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
+POS_API_URL = "https://punto-aparte-pos.yoposisi277.workers.dev"
