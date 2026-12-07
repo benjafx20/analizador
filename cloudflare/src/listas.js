@@ -1,6 +1,6 @@
 // Lógica de listas, productos, boleta y tickets del analizador (port del Django vigente: listas/*.py y ordenes/servicios.py).
 // Todas las funciones reciben env (con env.DB de D1) y lanzan HttpError con el estado HTTP que corresponde.
-import { analizarLinea, emparejar, normalizar, reparar, similitud } from './texto.js';
+import { ajustarEmparejamiento, analizarLinea, emparejar, normalizar, reparar, similitud } from './texto.js';
 import { consultarStockPos, StockPosError } from './stock.js';
 import { CATEGORIA_LISTAS_ESCOLARES, LISTAS_ESCOLARES } from './listas_semilla.js';
 
@@ -68,12 +68,14 @@ export async function crearLista(env, vendedorId, textos, origen, metadatos = va
   const sinonimos = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 1').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
   const sugerido = new Map();   // el producto más barato de cada artículo
   for (const r of (await env.DB.prepare('SELECT articulo_id, id FROM producto ORDER BY articulo_id, precio, id').all()).results ?? []) if (!sugerido.has(r.articulo_id)) sugerido.set(r.articulo_id, r.id);
+  const nombresArticulo = new Map(articulos);
   const lineas = [];
   for (const texto of textos) {
     const analizada = analizarLinea(texto);
     if (!analizada) continue;
     const [cantidad, descripcion] = analizada;
-    const [articuloId, estado, confianza] = emparejar(descripcion, articulos, sinonimos);
+    const emparejado = emparejar(descripcion, articulos, sinonimos);
+    const [articuloId, estado, confianza] = ajustarEmparejamiento(descripcion, nombresArticulo.get(emparejado[0]), emparejado);
     lineas.push({ texto: String(texto).trim().slice(0, 200), cantidad, articuloId, productoId: articuloId ? sugerido.get(articuloId) ?? null : null, estado, confianza });
   }
   if (!lineas.length) throw new HttpError(422, 'No se reconocieron líneas en la lista.');
@@ -383,6 +385,18 @@ export async function reutilizarLista(env, listaId, vendedorId) {
     await env.DB.prepare('DELETE FROM listas WHERE id = ?').bind(nueva.id).run();
     throw error;
   }
+  // Las listas guardadas antes del control de «núcleo» pueden traer líneas RECONOCIDAS con un artículo que no corresponde:
+  // al reutilizarlas se revisan otra vez y las dudosas vuelven a mostrarse en amarillo para confirmar.
+  const revisar = (await env.DB.prepare(`
+    SELECT d.id, d.texto_original, d.articulo_id, d.estado, d.confianza, a.nombre FROM detalle_lista d JOIN articulo a ON a.id = d.articulo_id
+    WHERE d.lista_id = ? AND d.estado = 'RECONOCIDO' AND d.confianza < 1 AND d.producto_fijado = 0
+  `).bind(nueva.id).all()).results ?? [];
+  const cambios = revisar.flatMap((d) => {
+    const analizada = analizarLinea(d.texto_original);
+    const [, estado, confianza] = ajustarEmparejamiento(analizada ? analizada[1] : d.texto_original, d.nombre, [d.articulo_id, d.estado, d.confianza]);
+    return estado === d.estado ? [] : [env.DB.prepare('UPDATE detalle_lista SET estado = ?, confianza = ? WHERE id = ?').bind(estado, confianza, d.id)];
+  });
+  if (cambios.length) await env.DB.batch(cambios);
   return nueva.id;
 }
 
