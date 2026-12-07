@@ -181,3 +181,10 @@ table { width:100%; border-collapse:collapse; font-size:15px; } th, td { text-al
 
 .cab small { color:#dce5f0; }
 .usr { color:#e4eaf2; }
+/* Avisos flotantes de error (ver avisosFlotantes en app.js). */
+.toasts { position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:1000; display:flex; flex-direction:column; gap:8px; width:min(560px, calc(100vw - 24px)); pointer-events:none; }
+.toast { pointer-events:auto; display:flex; align-items:flex-start; gap:10px; background:var(--no); color:#fff; padding:12px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(15,23,42,.28); font-size:16px; font-weight:600; line-height:1.35; animation:toast-in .18s ease-out; }
+.toast span { flex:1; }
+.toast-x { background:none; border:0; color:#fff; font-size:24px; line-height:1; cursor:pointer; padding:0 2px; min-width:32px; min-height:32px; }
+@keyframes toast-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+@media print { .toasts { display:none; } }

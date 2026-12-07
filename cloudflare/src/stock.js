@@ -6,6 +6,10 @@ export class StockPosError extends Error {
 }
 
 const MAX_RESPONSE_BYTES = 256_000;
+// El POS hace hasta 2 consultas D1 por producto y el plan Free admite 50 por invocación: con lotes de 100
+// (una lista guardada de 40-50 productos) el POS se caía y aquí llegaba «No se pudo consultar el stock del POS».
+// Con 20 por lote cada llamada al POS queda en 40 consultas como máximo.
+const LOTE_STOCK_POS = 20;
 
 async function consultarLote(url, token, productos, fetcher) {
   let response;
@@ -82,8 +86,8 @@ export async function consultarStockPos(env, productos) {
   const indexes = enriched.flatMap((product, index) => product._posSku || product._posBarcode ? [index] : []);
   const fetcher = env.POS?.fetch ? env.POS.fetch.bind(env.POS) : fetch;
 
-  for (let offset = 0; offset < indexes.length; offset += 100) {
-    const batchIndexes = indexes.slice(offset, offset + 100);
+  for (let offset = 0; offset < indexes.length; offset += LOTE_STOCK_POS) {
+    const batchIndexes = indexes.slice(offset, offset + LOTE_STOCK_POS);
     const results = await consultarLote(url, env.POS_INTEGRATION_TOKEN, batchIndexes.map((index) => ({
       sku: enriched[index]._posSku,
       barcode: enriched[index]._posBarcode,

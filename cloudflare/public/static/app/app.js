@@ -770,3 +770,38 @@ function App() {
 }
 
 try { ReactDOM.createRoot(raiz).render(html`<${App} />`); } catch (e) { mostrarError(e.message); }
+
+/* Aviso flotante: cada mensaje de error nuevo (p.error) se muestra además arriba de la pantalla, para verlo sin bajar.
+   Se cierra solo a los 8 s o con la ×. El mensaje en la página se mantiene como referencia. */
+(function avisosFlotantes() {
+  if (!document.body || typeof MutationObserver === 'undefined') return;
+  const caja = document.createElement('div');
+  caja.className = 'toasts no-print';
+  caja.setAttribute('role', 'alert');
+  caja.setAttribute('aria-live', 'assertive');
+  document.body.appendChild(caja);
+  const vistos = new WeakMap();
+  const mostrar = (texto) => {
+    texto = String(texto || '').trim();
+    if (!texto) return;
+    for (const t of caja.children) if (t.dataset.texto === texto) t.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.dataset.texto = texto;
+    const p = document.createElement('span');
+    p.textContent = texto;
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'toast-x'; x.setAttribute('aria-label', 'Cerrar aviso'); x.textContent = '×';
+    x.onclick = () => t.remove();
+    t.append(p, x);
+    caja.appendChild(t);
+    setTimeout(() => t.remove(), 8000);
+  };
+  const revisar = () => {
+    for (const el of raiz.querySelectorAll('.error')) {
+      const texto = el.textContent;
+      if (vistos.get(el) !== texto) { vistos.set(el, texto); mostrar(texto); }
+    }
+  };
+  new MutationObserver(revisar).observe(raiz, { childList: true, subtree: true, characterData: true });
+})();
