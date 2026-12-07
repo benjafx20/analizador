@@ -98,7 +98,8 @@ export async function listaDelVendedor(env, listaId, vendedorId) {
   return env.DB.prepare('SELECT id FROM listas WHERE id = ? AND vendedor_id = ?').bind(listaId, vendedorId).first();
 }
 
-export async function serializarLista(env, listaId) {
+/** `conStock: false` omite la consulta de stock al POS (la usa la edición: la interfaz ya tiene el stock de cada producto). */
+export async function serializarLista(env, listaId, { conStock = true } = {}) {
   const lista = await env.DB.prepare(`
     SELECT l.id, l.origen, l.estado, l.nombre, l.categoria, l.anio_escolar, l.creada_en, l.reutilizada_de, l.guardada,
            COALESCE(c.nombre, cc.nombre, '') AS colegio, COALESCE(cu.nombre, '') AS curso
@@ -124,7 +125,7 @@ export async function serializarLista(env, listaId) {
     };
   });
   const productos = lineas.filter((linea) => linea.producto).map((linea) => linea.producto);
-  const productosActualizados = await sincronizarStockPos(env, productos);
+  const productosActualizados = conStock ? await sincronizarStockPos(env, productos) : productos;
   let productoIndex = 0;
   lineas = lineas.map((linea) => linea.producto
     ? { ...linea, producto: productosActualizados[productoIndex++] }

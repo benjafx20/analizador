@@ -86,12 +86,15 @@ export async function consultarStockPos(env, productos) {
   const indexes = enriched.flatMap((product, index) => product._posSku || product._posBarcode ? [index] : []);
   const fetcher = env.POS?.fetch ? env.POS.fetch.bind(env.POS) : fetch;
 
-  for (let offset = 0; offset < indexes.length; offset += LOTE_STOCK_POS) {
-    const batchIndexes = indexes.slice(offset, offset + LOTE_STOCK_POS);
-    const results = await consultarLote(url, env.POS_INTEGRATION_TOKEN, batchIndexes.map((index) => ({
-      sku: enriched[index]._posSku,
-      barcode: enriched[index]._posBarcode,
-    })), fetcher);
+  // Los lotes se consultan en paralelo: una lista de 55 productos hace 3 llamadas al POS a la vez, no una tras otra.
+  const lotes = [];
+  for (let offset = 0; offset < indexes.length; offset += LOTE_STOCK_POS) lotes.push(indexes.slice(offset, offset + LOTE_STOCK_POS));
+  const respuestas = await Promise.all(lotes.map((batchIndexes) => consultarLote(url, env.POS_INTEGRATION_TOKEN, batchIndexes.map((index) => ({
+    sku: enriched[index]._posSku,
+    barcode: enriched[index]._posBarcode,
+  })), fetcher)));
+  lotes.forEach((batchIndexes, lote) => {
+    const results = respuestas[lote];
     results.forEach((result, resultIndex) => {
       const product = enriched[batchIndexes[resultIndex]];
       delete product._posSku;
@@ -105,7 +108,7 @@ export async function consultarStockPos(env, productos) {
         product.stock_pos_reason = result.reason || "not_found";
       }
     });
-  }
+  });
 
   for (const product of enriched) {
     delete product._posSku;

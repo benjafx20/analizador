@@ -452,7 +452,17 @@ function Revision({ lista, onLista, onContinuar, onVolver }) {
     if (!(cuerpo.agregados?.length)) onLista(provisional);
     setGuardandoEdicion(true);
     colaEdicion.current = colaEdicion.current.then(async () => {
-      const actualizada = await api(`/api/listas/${lista.lista_id}/editar/`, { body: cuerpo });
+      // El servidor guarda el cambio sin volver a consultar el stock al POS (era lo que hacía lenta la revisión);
+      // el stock que ya se mostró se conserva por producto.
+      const respuesta = await api(`/api/listas/${lista.lista_id}/editar/`, { body: { ...cuerpo, sin_stock: true } });
+      const conocidos = new Map([...listaConfirmada.current.lineas, ...listaOptimista.current.lineas]
+        .filter((l) => l.producto?.stock_pos_verified).map((l) => [l.producto.id, l.producto]));
+      if (productoElegido?.stock_pos_verified) conocidos.set(productoElegido.id, productoElegido);
+      const actualizada = { ...respuesta, lineas: respuesta.lineas.map((l) => {
+        const previo = l.producto && conocidos.get(l.producto.id);
+        return previo ? { ...l, producto: { ...l.producto, stock: previo.stock, stock_pos: previo.stock_pos, stock_pos_verified: previo.stock_pos_verified,
+          stock_pos_available: previo.stock_pos_available, stock_pos_reason: previo.stock_pos_reason } } : l;
+      }) };
       listaConfirmada.current = actualizada;
       if (revision === revisionEdicion.current) {
         listaOptimista.current = actualizada;
