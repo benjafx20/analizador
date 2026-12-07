@@ -281,7 +281,8 @@ async function editList(request, env, listId, user) {
     const data = await bodyJson(request);
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'Datos inválidos');
     await editarLista(env, listId, data);
-    return json(await serializarLista(env, listId));
+    // Cada cambio de la revisión llega aquí: sin volver a consultar el stock al POS la respuesta tarda milisegundos.
+    return json(await serializarLista(env, listId, { conStock: data.sin_stock !== true }));
   });
 }
 
