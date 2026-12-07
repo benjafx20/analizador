@@ -119,6 +119,8 @@ async function usersRoute(request, env, actor, method, path) {
   return json({ ...current, role, active });
 }
 
+// La gama (Económica/Premium) ya no se gestiona desde la administración: queda como un detalle interno
+// (ver migración 0004_gama_unica.sql) y solo se resuelve automáticamente en defaultGamaId().
 const CATALOG = {
   articles: {
     table: "articulo",
@@ -126,13 +128,15 @@ const CATALOG = {
     maximum: 120,
     fields: "id, nombre",
   },
-  ranges: {
-    table: "gama",
-    label: "La gama",
-    maximum: 20,
-    fields: "id, nombre",
-  },
 };
+
+/** Devuelve el id de la única gama interna, creándola si todavía no existe (self-heal si faltó la migración). */
+async function defaultGamaId(env) {
+  const existing = await env.DB.prepare("SELECT id FROM gama ORDER BY id LIMIT 1").first();
+  if (existing) return existing.id;
+  const created = await env.DB.prepare("INSERT INTO gama (nombre) VALUES ('General') RETURNING id").first();
+  return created.id;
+}
 
 async function lookupRoute(request, env, actor, method, path, kind) {
   const definition = CATALOG[kind];
@@ -168,7 +172,7 @@ async function lookupRoute(request, env, actor, method, path, kind) {
     }
     return fail(405, "Método no permitido.");
   } catch (error) {
-    if (String(error?.message).includes("UNIQUE")) return fail(409, `Ya existe ${kind === "ranges" ? "esa gama" : "ese artículo"}.`);
+    if (String(error?.message).includes("UNIQUE")) return fail(409, "Ya existe ese artículo.");
     if (String(error?.message).includes("FOREIGN KEY")) return fail(409, "El elemento tiene productos asociados y no se puede eliminar.");
     throw error;
   }
@@ -193,7 +197,8 @@ async function productsRoute(request, env, actor, method, path) {
       sku: text(body.sku, "El SKU", 40),
       nombre: text(body.nombre, "El nombre", 150),
       articulo_id: integer(body.articulo_id, "El artículo", 1),
-      gama_id: integer(body.gama_id, "La gama", 1),
+      // La gama ya no la elige nadie: se resuelve siempre al valor interno único, aunque el cliente envíe otra cosa.
+      gama_id: await defaultGamaId(env),
       precio: integer(body.precio, "El precio", 0, 2_147_483_647),
       stock: integer(body.stock, "El stock", 0, 2_147_483_647),
       marca: typeof body.marca === "string" ? body.marca.trim().slice(0, 60) : "",
@@ -203,10 +208,8 @@ async function productsRoute(request, env, actor, method, path) {
   } catch (error) {
     return fail(400, error.message);
   }
-  const refs = await env.DB.prepare(
-    "SELECT (SELECT COUNT(*) FROM articulo WHERE id = ?) AS articles, (SELECT COUNT(*) FROM gama WHERE id = ?) AS ranges",
-  ).bind(product.articulo_id, product.gama_id).first();
-  if (!refs?.articles || !refs?.ranges) return fail(400, "El artículo o la gama seleccionados no existen.");
+  const refs = await env.DB.prepare("SELECT 1 AS ok FROM articulo WHERE id = ?").bind(product.articulo_id).first();
+  if (!refs?.ok) return fail(400, "El artículo seleccionado no existe.");
   try {
     if (method === "POST" && !id) {
       const created = await env.DB.prepare(

@@ -20,7 +20,8 @@ test('los datos de prueba del analizador se aplican sobre su esquema (948 produc
   const n = (sql) => db.prepare(sql).get().n;
   assert.match(fs.readFileSync(SEED, 'utf8'), /^-- DATOS DE PRUEBA.*STOCK SIMULADO/);
   assert.equal(n('SELECT COUNT(*) AS n FROM producto'), 948);
-  assert.equal(n('SELECT COUNT(*) AS n FROM gama'), 2);
+  // La gama ya no se elige en ningún lado (interna/invisible): basta con que exista al menos una fila (la migración 0004 garantiza una; el seed de demostración puede agregar más, sin efecto en el comportamiento).
+  assert.ok(n('SELECT COUNT(*) AS n FROM gama') >= 1);
   assert.ok(n('SELECT COUNT(*) AS n FROM articulo') > 300);
   assert.equal(n('SELECT COUNT(*) AS n FROM producto WHERE articulo_id IS NULL OR gama_id IS NULL'), 0);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

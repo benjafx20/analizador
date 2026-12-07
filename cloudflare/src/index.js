@@ -57,10 +57,6 @@ const cookieHeaders = (entries) => {
 const bodyJson = async (request) => {
   try { return await request.json(); } catch { return null; }
 };
-const parsePositiveInt = (value) => {
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
-};
 const text = (value, max = 200) => String(value ?? '').trim().slice(0, max);
 
 function logoutCsrfMatches(request, session) {
@@ -344,92 +340,6 @@ async function makeTicket(request, env, listId, user) {
 
 const orderReceipt = (env, ticket, user) => conErrores(async () => json(await boletaDe(env, { ticket, vendedorId: user.id })));
 
-async function quoteList(request, env, listId, user) {
-  if (!await listOwner(env, listId, user.id)) return fail('Lista no encontrada', 404);
-  const params = new URL(request.url).searchParams;
-  let gamaId = parsePositiveInt(params.get('gama_id'));
-  if (!gamaId && params.get('gama')) {
-    const gama = await env.DB.prepare('SELECT id FROM gama WHERE nombre = ? COLLATE NOCASE').bind(params.get('gama')).first();
-    gamaId = gama?.id;
-  }
-  if (!gamaId) return fail('Falta la gama', 400);
-  const rows = await env.DB.prepare(`
-    SELECT d.id AS detalle_id, d.texto_original, d.cantidad, d.articulo_id, a.nombre AS articulo,
-      p.id AS producto_id, p.sku, p.codigo_barras, p.nombre AS producto_nombre, p.stock, p.precio,
-      p.gama_id, g.nombre AS gama
-    FROM detalle_lista d LEFT JOIN articulo a ON a.id = d.articulo_id
-    LEFT JOIN producto p ON p.articulo_id = d.articulo_id
-    LEFT JOIN gama g ON g.id = p.gama_id
-    WHERE d.lista_id = ?
-    ORDER BY d.id, (p.gama_id = ?) DESC,
-      CASE WHEN p.gama_id = ? THEN 0 ELSE p.gama_id END, p.precio ASC, p.id
-  `).bind(listId, gamaId, gamaId).all();
-  const items = [], advertencias = [];
-  for (const detail of (await env.DB.prepare('SELECT id, texto_original, cantidad, articulo_id FROM detalle_lista WHERE lista_id = ? ORDER BY id').bind(listId).all()).results || []) {
-    const matching = (rows.results || []).filter((row) => row.detalle_id === detail.id);
-    if (!detail.articulo_id) { advertencias.push(`Línea sin reconocer: ${detail.texto_original}`); continue; }
-    const product = matching.find((row) => row.producto_id);
-    if (!product) {
-      advertencias.push(`${matching[0]?.articulo || detail.texto_original}: sin productos disponibles`);
-      continue;
-    }
-    if (product.gama_id !== gamaId) advertencias.push(`${product.articulo || detail.texto_original}: sin opción en esta gama, se usa ${product.gama}`);
-    const subtotal = product.precio * detail.cantidad;
-    items.push({
-      producto_id: product.producto_id, sku: product.sku, codigo_barras: product.codigo_barras,
-      nombre: product.producto_nombre,
-      cantidad: detail.cantidad, stock: product.stock, precio_unitario: product.precio, subtotal,
-    });
-  }
-  const productosActualizados = await sincronizarStockPos(env, items);
-  for (const item of productosActualizados) {
-    if (!item.stock_pos_verified) continue;
-    if (!item.stock_pos_available) advertencias.push(`${item.nombre}: no disponible en el POS.`);
-    else if (item.stock < item.cantidad) advertencias.push(`${item.nombre}: stock insuficiente en el POS; hay ${item.stock}.`);
-  }
-  const cotizacion = productosActualizados.map(({ codigo_barras, ...item }) => item);
-  return json({ total: cotizacion.reduce((sum, item) => sum + item.subtotal, 0), advertencias, items: cotizacion });
-}
-
-async function createOrder(request, env, user) {
-  const data = await bodyJson(request);
-  if (!data || !Array.isArray(data.items)) return fail('Datos inválidos', 400);
-  if (!data.items.length) return fail(['La orden no tiene productos.'], 400);
-  if (data.items.length > 100) return fail('Datos inválidos', 400);
-  let gamaId = parsePositiveInt(data.gama_id);
-  if (!gamaId && data.gama) {
-    const gama = await env.DB.prepare('SELECT id FROM gama WHERE nombre = ? COLLATE NOCASE').bind(data.gama).first();
-    gamaId = gama?.id;
-  }
-  if (!gamaId) return fail('Datos inválidos', 400);
-  if (!await env.DB.prepare('SELECT id FROM gama WHERE id = ?').bind(gamaId).first()) return fail('Datos inválidos', 400);
-  const listId = data.lista_id == null ? null : parsePositiveInt(data.lista_id);
-  if (data.lista_id != null && (!listId || !await listOwner(env, listId, user.id))) return fail('Lista no encontrada', 404);
-  const resolved = [];
-  let total = 0;
-  for (const item of data.items) {
-    const productId = parsePositiveInt(item?.producto_id), quantity = parsePositiveInt(item?.cantidad);
-    if (!productId || !quantity || quantity > 999) return fail(['La cantidad debe ser mayor que cero.'], 400);
-    const product = await env.DB.prepare('SELECT id, precio FROM producto WHERE id = ?').bind(productId).first();
-    if (!product) return fail('Producto no existe', 400);
-    resolved.push({ productId, quantity, price: product.precio });
-    total += product.precio * quantity;
-  }
-  const ticket = `T-${randomHex(10).toUpperCase()}`;
-  const statements = [
-    env.DB.prepare(`
-      INSERT INTO ordenes(numero_ticket, lista_id, gama_id, vendedor_id, estado, total, creada_en)
-      VALUES(?, ?, ?, ?, 'PENDIENTE', ?, ?)
-    `).bind(ticket, listId, gamaId, user.id, total, nowIso()),
-    ...resolved.map((line) => env.DB.prepare(`
-      INSERT INTO detalle_orden(orden_id, producto_id, cantidad, precio_unitario)
-      SELECT id, ?, ?, ? FROM ordenes WHERE numero_ticket = ?
-    `).bind(line.productId, line.quantity, line.price, ticket)),
-  ];
-  await env.DB.batch(statements);
-  return json({ numero_ticket: ticket, estado: 'PENDIENTE', total }, 201);
-}
-
 async function orderDetail(env, ticket, user) {
   const order = await env.DB.prepare('SELECT id, numero_ticket, estado, total FROM ordenes WHERE numero_ticket = ? AND vendedor_id = ?').bind(ticket, user.id).first();
   if (!order) return fail('Ticket no encontrado', 404);
@@ -575,16 +485,7 @@ async function dispatch(request, env) {
       return makeTicket(request, env, listId, access.session);
     }
   }
-  const quoteMatch = path.match(/^\/api\/listas\/(\d+)\/cotizacion\/$/);
-  if (quoteMatch && method === 'GET') {
-    access = await requireRole(request, env, ['Vendedor']);
-    return access.error || quoteList(request, env, Number(quoteMatch[1]), access.session);
-  }
-  if (path === '/api/ordenes/' && method === 'POST') {
-    access = await requireRole(request, env, ['Vendedor']);
-    return access.error || createOrder(request, env, access.session);
-  }
-  const integrationMatch = path.match(/^\/api\/integracion\/ordenes\/([^/]+)\/(?:(vendida)\/)?$/);
+    const integrationMatch = path.match(/^\/api\/integracion\/ordenes\/([^/]+)\/(?:(vendida)\/)?$/);
   if (integrationMatch) {
     let ticket;
     try { ticket = decodeURIComponent(integrationMatch[1]); } catch { return fail('Ticket no encontrado.', 404); }

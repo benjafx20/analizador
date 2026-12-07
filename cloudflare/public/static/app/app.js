@@ -197,7 +197,6 @@ function Escanear({ onLista, onBuscar }) {
 
 
 const fechaCL = (iso) => new Date(iso).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
-const nombreGama = (g) => (g === 'PREMIUM' ? 'Premium' : 'Económica');
 
 function ListasGuardadas({ onVolver, onUsar }) {
   const [consulta, setConsulta] = useState('');
@@ -559,7 +558,6 @@ function Vendedor({ user, onSalir, onAdmin }) {
 function Administrador({ user, onSalir, onVentas }) {
   const [users, setUsers] = useState([]);
   const [articles, setArticles] = useState([]);
-  const [ranges, setRanges] = useState([]);
   const [products, setProducts] = useState([]);
   const [synonyms, setSynonyms] = useState([]);
   const [events, setEvents] = useState([]);
@@ -569,17 +567,15 @@ function Administrador({ user, onSalir, onVentas }) {
   const [synonymTargets, setSynonymTargets] = useState({});
 
   const refresh = async () => {
-    const [userRows, articleRows, rangeRows, productRows, synonymRows, auditRows] = await Promise.all([
+    const [userRows, articleRows, productRows, synonymRows, auditRows] = await Promise.all([
       api('/api/admin/users'),
       api('/api/admin/catalog/articles'),
-      api('/api/admin/catalog/ranges'),
       api(`/api/admin/products?q=${encodeURIComponent(query)}`),
       api('/api/admin/synonyms'),
       api('/api/admin/audit?page=1'),
     ]);
     setUsers(userRows.results);
     setArticles(articleRows.results);
-    setRanges(rangeRows.results);
     setProducts(productRows.results);
     setSynonyms(synonymRows.results);
     setEvents(auditRows.results);
@@ -656,7 +652,6 @@ function Administrador({ user, onSalir, onVentas }) {
       sku: product?.sku || form.elements.sku.value.trim(),
       nombre: form.elements.nombre.value.trim(),
       articulo_id: Number(form.elements.articulo_id.value),
-      gama_id: Number(form.elements.gama_id.value),
       precio: Number(form.elements.precio.value),
       stock: Number(form.elements.stock.value),
       marca: form.elements.marca.value.trim(),
@@ -702,10 +697,10 @@ function Administrador({ user, onSalir, onVentas }) {
         </div>`)}
       </div>
 
-      <div className="tarjeta"><h2>Artículos y gamas</h2>
-        ${[['articles', 'Artículo', articles], ['ranges', 'Gama', ranges]].map(([kind, label, rows]) => html`<section key=${kind}>
+      <div className="tarjeta"><h2>Artículos</h2>
+        ${[['articles', 'Artículo', articles]].map(([kind, label, rows]) => html`<section key=${kind}>
           <form data-kind=${kind} onSubmit=${saveLookup}>
-            <label>${label}<input name="nombre" required maxLength=${kind === 'ranges' ? 20 : 120} /></label>
+            <label>${label}<input name="nombre" required maxLength="120" /></label>
             <button className="btn sm">Agregar</button>
           </form>
           ${rows.map((item) => html`<button className="op" key=${item.id} onClick=${() => editLookup(kind, item)}>${item.nombre} · Editar</button>`)}
@@ -718,9 +713,6 @@ function Administrador({ user, onSalir, onVentas }) {
           <label>Nombre<input name="nombre" required maxLength="150" defaultValue=${product?.nombre || ''} /></label>
           <label>Artículo<select name="articulo_id" required defaultValue=${String(product?.articulo_id || '')}>
             <option value="">Selecciona artículo</option>${articles.map((item) => html`<option value=${item.id}>${item.nombre}</option>`)}
-          </select></label>
-          <label>Gama<select name="gama_id" required defaultValue=${String(product?.gama_id || '')}>
-            <option value="">Selecciona gama</option>${ranges.map((item) => html`<option value=${item.id}>${item.nombre}</option>`)}
           </select></label>
           <label>Precio CLP<input name="precio" type="number" min="0" step="1" required defaultValue=${product?.precio ?? ''} /></label>
           <label>Stock local de referencia<input name="stock" type="number" min="0" step="1" required defaultValue=${product?.stock ?? ''} /></label>
@@ -736,7 +728,7 @@ function Administrador({ user, onSalir, onVentas }) {
           <button className="btn sm sec">Buscar</button>
         </form>
         ${products.map((item) => html`<button className="op" key=${item.id} onClick=${() => setProduct(item)}>
-          ${item.sku} · ${item.nombre} · ${item.gama} · ${peso(item.precio)} · Stock local ${item.stock} · Editar
+          ${item.sku} · ${item.nombre} · ${peso(item.precio)} · Stock local ${item.stock} · Editar
         </button>`)}
       </div>
 

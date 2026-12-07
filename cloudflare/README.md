@@ -11,7 +11,7 @@ Se conservan los paths y las formas de respuesta del cliente Django:
 - Listas (rol Vendedor): `POST /api/listas/escanear/` (hasta 5 archivos combinados: fotos JPEG/PNG/WebP y/o varios PDF; todos forman una lista y cotización), `POST /api/listas/manual/`, `POST /api/listas/:id/guardar/` (opcional, después del análisis; guarda nombre y datos para reutilizar), `GET /api/listas/buscar/?q=` (artículos), `GET /api/listas/productos/?q=` (productos por texto o código de barras), `POST /api/listas/productos/:id/codigo/` (asociar un código de barras), `GET /api/listas/guardadas/?q=` y `POST /api/listas/guardadas/:id/usar/` (listas guardadas y reutilización), `GET /api/listas/:id/`, `POST /api/listas/:id/editar/`, `POST /api/listas/:id/boleta/` (genera o actualiza el ticket y devuelve la boleta), `POST /api/listas/:id/confirmar/` (ruta heredada por artículo) y `GET /api/listas/:id/cotizacion/?gama=...`
 - Órdenes (rol Vendedor, solo las propias): `POST /api/ordenes/`, `GET /api/ordenes/:numero/`, `GET /api/ordenes/:numero/boleta/`. **El cobro ya no existe en esta app**: lo hace el POS por la API de integración.
 - Puente POS con `Authorization: Bearer ...`: `GET /api/integracion/stock` consulta el inventario oficial; `GET /api/integracion/ordenes/:numero/` y `POST /api/integracion/ordenes/:numero/vendida/` intercambian tickets.
-- Administración con sesión de administrador: `GET/POST /api/admin/users`, `PATCH /api/admin/users/:id`, `GET/POST/PATCH /api/admin/catalog/articles`, `GET/POST/PATCH /api/admin/catalog/ranges`, `GET/POST/PATCH /api/admin/products`, `GET /api/admin/synonyms`, `PATCH /api/admin/synonyms/:id` y `GET /api/admin/audit`
+- Administración con sesión de administrador: `GET/POST /api/admin/users`, `PATCH /api/admin/users/:id`, `GET/POST/PATCH /api/admin/catalog/articles`, `GET/POST/PATCH /api/admin/products`, `GET /api/admin/synonyms`, `PATCH /api/admin/synonyms/:id` y `GET /api/admin/audit`
 
 El POS es la fuente oficial del stock: búsqueda, revisión de listas y cotizaciones consultan su API mediante un service binding privado y token autenticado. Si el POS no responde, la solicitud muestra un error en vez de presentar el stock local como vigente. La creación de ticket **no reserva ni descuenta stock**; el POS valida existencias al cobrar. El marcado POS (`vendida`) es idempotente para el mismo `venta_id`.
 
@@ -50,10 +50,10 @@ Roles válidos: `Administrador` y `Vendedor`; el cobro y el rol Cajero pertenece
 El importador acepta CSV UTF-8 separado por coma o punto y coma, con encabezados normalizados (acepta acentos y mayúsculas). El formato canónico del catálogo del analizador es:
 
 ```csv
-sku,nombre,articulo,gama,precio,stock,marca,codigo_barras,categoria
+sku,nombre,articulo,precio,stock,marca,codigo_barras,categoria
 ```
 
-Obligatorios en cada fila: `sku`, `nombre`, `articulo`, `gama`, `precio` y `stock`. `marca`, `codigo_barras` y `categoria` son opcionales. Alias de columnas aceptados: `codigo_sku`/`codigo`, `nombre_producto`/`producto`, `nombre_articulo`, `linea`, `precio_unitario`, `stock_actual`/`existencias`/`cantidad_stock`, y `barcode`/`ean`. Precio y stock deben ser enteros no negativos; stock vacío, ausente, fraccionario o duplicados de SKU se rechazan.
+Obligatorios en cada fila: `sku`, `nombre`, `articulo`, `precio` y `stock`. `marca`, `codigo_barras`, `categoria` y `gama` son opcionales (la gama ya no se clasifica: si la columna falta o viene vacía, se usa un valor interno fijo, invisible para quien use el sistema). Alias de columnas aceptados: `codigo_sku`/`codigo`, `nombre_producto`/`producto`, `nombre_articulo`, `linea`, `precio_unitario`, `stock_actual`/`existencias`/`cantidad_stock`, y `barcode`/`ean`. Precio y stock deben ser enteros no negativos; stock vacío, ausente, fraccionario o duplicados de SKU se rechazan.
 
 Primero genera un archivo SQL dentro de `cloudflare/`, declara el origen del conteo y confirma expresamente que revisaste los valores:
 
@@ -90,7 +90,8 @@ Para una UI alojada en otro origen, configura `ALLOWED_ORIGINS` con orígenes ex
 - La ruta heredada `/confirmar/` corrige el artículo pero no cambia el producto elegido de la línea (igual que en Django); la interfaz usa `/editar/`.
 - Se auditan en D1 el escaneo, el ingreso manual, la confirmación, la reutilización, el ticket generado y la asociación de códigos. Las ediciones de líneas no se auditan (serían una escritura por cada clic en + o −).
 - La búsqueda de productos lee el catálogo completo en cada consulta (cientos de filas por búsqueda): con catálogos grandes conviene añadir un prefiltro SQL antes de acercarse a la cuota de lecturas de D1.
-- No hay gama «Premium» en la interfaz: se sugiere el producto más barato y el vendedor puede cambiarlo.
+- **No existe la clasificación Económica/Premium.** Se quitó de la administración del catálogo, de la interfaz del vendedor y de la API: ya no hay forma de elegir, crear ni ver una «gama» en ningún lugar del sistema; internamente queda un único valor fijo (migración `0004_gama_unica.sql`), solo para cumplir una restricción de la base de datos heredada del diseño original. Se sugiere siempre el producto más barato del artículo y el vendedor puede cambiarlo por cualquier otro.
+- Las rutas heredadas `GET /api/listas/:id/cotizacion/?gama=` y `POST /api/ordenes/` (que exigían elegir una gama) se eliminaron: estaban sin usar por la interfaz desde el port del Django vigente y duplicaban lo que ya hacen `POST /api/listas/:id/boleta/` (cotiza y genera el ticket) y `GET /api/ordenes/:numero/` (consulta de solo lectura).
 - La UI desplegada es estática y conserva los paths de API. No se sirve Django ni su Admin.
 - No se importan eventos históricos de MongoDB ni se reconstruye el estado histórico de datos. Otras rutas de Django no listadas no están implementadas.
 

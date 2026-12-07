@@ -133,19 +133,8 @@ function sessionRequest(path, body) {
   });
 }
 
-test('creating a ticket stores its lines without reserving or decrementing stock', async () => {
-  const DB = new FixtureD1({ stock: 9 });
-  const response = await worker.fetch(sessionRequest('/api/ordenes/', {
-    gama_id: 1, items: [{ producto_id: 7, cantidad: 2 }],
-  }), { DB });
-
-  assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), {
-    numero_ticket: DB.order.numero_ticket, estado: 'PENDIENTE', total: 2500,
-  });
-  assert.equal(DB.product.stock, 9);
-  assert.deepEqual(DB.items, [{ productId: 7, quantity: 2, price: 1250 }]);
-});
+// La creación del ticket (antes POST /api/ordenes/, con selección de gama) se eliminó: la gama ya no se
+// clasifica, y el ticket real se crea con generarTicket()/boletaDe() (ver test/listas.test.js y test/routes.test.js).
 
 test('POS GET requires bearer auth and returns the pending SKU/barcode/quantity contract only', async () => {
   const DB = new FixtureD1({ stock: 9 });

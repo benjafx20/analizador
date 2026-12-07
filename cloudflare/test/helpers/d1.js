@@ -34,6 +34,7 @@ export function sembrar(db) {
   const futuro = new Date(Date.now() + 86_400_000).toISOString();
   db.exec(`
     INSERT INTO users(id, username, password_hash, role) VALUES (1,'vendedor1','x','Vendedor'),(2,'vendedor2','x','Vendedor'),(3,'admin','x','Administrador'),(4,'caja','x','Cajero');
+    DELETE FROM gama;   -- reemplaza la fila única que siembra la migración 0004 por los ids fijos que usa este fixture
     INSERT INTO gama(id, nombre) VALUES (1,'ECONOMICA'),(2,'PREMIUM');
     INSERT INTO articulo(id, nombre) VALUES (1,'Cuaderno universitario'),(2,'Lápiz grafito HB'),(3,'Regla 30 cm'),(4,'Adhesivo en barra'),(5,'Lápiz pasta');
     INSERT INTO producto(id, sku, nombre, articulo_id, gama_id, precio, stock, codigo_barras) VALUES

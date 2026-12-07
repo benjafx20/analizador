@@ -186,10 +186,14 @@ test('búsqueda, revisión y cotización muestran el stock actual del POS y fall
     response.datos.lineas[0].producto.stock_pos_available,
   ], [1, true, true]);
 
-  response = await llamar(env, `/api/listas/${response.datos.lista_id}/cotizacion/?gama=ECONOMICA`);
+  // La cotización por gama (legacy) ya no existe: se verifica el mismo stock del POS en la pantalla de revisión (GET de la lista).
+  response = await llamar(env, `/api/listas/${response.datos.lista_id}/`);
   assert.equal(response.status, 200);
-  assert.equal(response.datos.items[0].stock, 1);
-  assert.match(response.datos.advertencias[0], /stock insuficiente en el POS; hay 1/);
+  assert.deepEqual([
+    response.datos.lineas[0].producto.stock,
+    response.datos.lineas[0].producto.stock_pos_verified,
+    response.datos.lineas[0].producto.stock_pos_available,
+  ], [1, true, true]);
 
   response = await llamar(env, '/api/listas/productos/?q=lapiz%20grafito');
   assert.equal(response.status, 200);

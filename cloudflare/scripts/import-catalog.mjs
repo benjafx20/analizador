@@ -15,7 +15,9 @@ const HEADER_ALIASES = {
   codigo_barras: ['codigo_barras', 'barcode', 'ean'],
   categoria: ['categoria'],
 };
-const REQUIRED = ['sku', 'nombre', 'articulo', 'gama', 'precio', 'stock'];
+// La «gama» (Económica/Premium) ya no se clasifica: la columna es opcional y, si falta, se usa un valor interno fijo.
+const REQUIRED = ['sku', 'nombre', 'articulo', 'precio', 'stock'];
+const GAMA_POR_DEFECTO = 'General';
 
 const normalizeHeader = (value) => String(value).normalize('NFD')
   .replace(/\p{Diacritic}/gu, '').trim().toLowerCase()
@@ -89,6 +91,7 @@ export function parseCatalogCsv(source) {
     for (const field of REQUIRED) {
       if (!record[field]) throw new Error(`Fila CSV ${index + 1}: "${field}" es obligatorio.`);
     }
+    if (!record.gama) record.gama = GAMA_POR_DEFECTO;
     for (const field of ['precio', 'stock']) {
       if (!isInteger(record[field])) throw new Error(`Fila CSV ${index + 1}: "${field}" debe ser un entero no negativo explícito.`);
       record[field] = Number(record[field]);
