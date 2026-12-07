@@ -27,7 +27,7 @@ test('precarga las 28 listas escolares en Listas guardadas, una sola vez', async
   assert.equal(db.prepare('SELECT COUNT(*) n FROM listas WHERE guardada = 1').get().n, 28);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM detalle_lista').get().n, totalLineas);
   const reconocidas = db.prepare("SELECT COUNT(*) n FROM detalle_lista WHERE estado = 'RECONOCIDO' AND producto_id IS NOT NULL").get().n;
-  assert.ok(reconocidas > totalLineas * 0.7, `reconocidas: ${reconocidas}`);
+  assert.ok(reconocidas > totalLineas * 0.55, `reconocidas: ${reconocidas}`);
   const medio = await listasGuardadas(env, 'Rastras Medio');
   assert.deepEqual(medio.map((l) => l.curso).sort(), ['1° Medio', '2° Medio', '3° Medio', '4° Medio']);
   assert.ok(medio.every((l) => l.colegio === 'Colegio Las Rastras' && l.anio_escolar === 2026 && l.lineas > 0));

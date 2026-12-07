@@ -136,3 +136,27 @@ export function emparejar(descripcion, articulos, sinonimos = {}) {
   if (mejor >= UMBRAL_DUDOSO) return [mejorId, 'DUDOSO', mejor];
   return [null, 'NO_ENCONTRADO', mejor];
 }
+
+// ---- Control extra (no forma parte del port de Python): el «núcleo» de la línea debe estar en el artículo ----
+// La similitud por palabras da 0,85 apenas una palabra coincide con un artículo de nombre corto («bolsas de papel kraft»
+// → «Papel»). Por eso una línea solo queda RECONOCIDA si su primera palabra con contenido (el tipo de producto:
+// cuaderno, plumón, block, vaso…) también está en el artículo; si no, queda DUDOSA para que el vendedor confirme o cambie.
+const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'la', 'con', 'para', 'y', 'o', 'u', 'en', 'a', 'al', 'un', 'una', 'uno', 'por', 'sin', 'tipo', 'tamano', 'color', 'colore']);
+const ENVASES = new Set(['caja', 'set', 'sobre', 'paquete', 'bolsa', 'pote', 'tubo', 'juego', 'kit', 'par', 'unidad', 'paquetito', 'bolsita', 'frasco', 'pack']);
+const UNIDADES = new Set(['cm', 'mm', 'g', 'cc', 'ml', 'kg', 'mt', 'm', 'n', 'nro', 'no', 'hojas']);
+
+export function nucleo(descripcion) {
+  for (const t of normalizar(descripcion).split(' ')) {
+    if (!t || /^\d+$/.test(t) || VACIAS.has(t) || ENVASES.has(t) || UNIDADES.has(t) || t.length < 3) continue;
+    return t;
+  }
+  return '';
+}
+
+/** Ajusta el resultado de emparejar: un RECONOCIDO por parecido (no por sinónimo) cuyo núcleo no está en el artículo pasa a DUDOSO. */
+export function ajustarEmparejamiento(descripcion, nombreArticulo, [id, estado, confianza]) {
+  if (estado !== 'RECONOCIDO' || confianza >= 1 || !nombreArticulo) return [id, estado, confianza];
+  const n = nucleo(descripcion);
+  if (!n || normalizar(reparar(nombreArticulo)).split(' ').includes(n)) return [id, estado, confianza];
+  return [id, 'DUDOSO', Math.min(confianza, 0.7)];
+}
