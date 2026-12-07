@@ -2,6 +2,7 @@
 // Todas las funciones reciben env (con env.DB de D1) y lanzan HttpError con el estado HTTP que corresponde.
 import { analizarLinea, emparejar, normalizar, reparar, similitud } from './texto.js';
 import { consultarStockPos, StockPosError } from './stock.js';
+import { CATEGORIA_LISTAS_ESCOLARES, LISTAS_ESCOLARES } from './listas_semilla.js';
 
 export class HttpError extends Error {
   constructor(status, detalle, extra = {}) { super(Array.isArray(detalle) ? detalle.join(' ') : String(detalle)); this.status = status; this.detalle = detalle; this.extra = extra; }
@@ -297,6 +298,56 @@ export async function listasGuardadas(env, consulta) {
   `).bind(...params).all()).results ?? [];
   return filas.map((f) => ({ lista_id: f.id, nombre: f.nombre || `Lista ${f.id}`, categoria: f.categoria, anio_escolar: f.anio_escolar,
     colegio: f.colegio, curso: f.curso, creada_en: f.creada_en, lineas: f.lineas }));
+}
+
+// ---------------------------------------------------------------- listas escolares precargadas
+let listasEscolaresListas = false;   // por isolate: evita repetir la comprobación en cada consulta
+
+/**
+ * Deja en «Listas guardadas» las listas escolares de listas_semilla.js que falten (busca por nombre y categoría).
+ * Se llama al abrir las listas guardadas: así quedan cargadas solas tras desplegar, sin comandos ni migraciones.
+ * Son 4 sentencias en un solo batch (una transacción): el plan Free admite 50 consultas por invocación.
+ * Si el catálogo está vacío no hace nada y lo vuelve a intentar en la siguiente consulta.
+ */
+export async function sembrarListasEscolares(env, vendedorId) {
+  if (listasEscolaresListas) return 0;
+  const existentes = new Set(((await env.DB.prepare('SELECT nombre FROM listas WHERE guardada = 1 AND categoria = ?')
+    .bind(CATEGORIA_LISTAS_ESCOLARES).all()).results ?? []).map((r) => r.nombre));
+  const faltan = LISTAS_ESCOLARES.filter((l) => !existentes.has(l.nombre));
+  if (!faltan.length) { listasEscolaresListas = true; return 0; }
+  if (!await env.DB.prepare('SELECT 1 FROM producto LIMIT 1').first()) return 0;
+  const listas = JSON.stringify(faltan.map(({ nombre, colegio, curso, anio_escolar }) => ({ nombre, colegio, curso, anio_escolar })));
+  const lineas = JSON.stringify(faltan.flatMap((l) => l.lineas.map(([t, c, a, e, f]) => ({ n: l.nombre, t, c, a, e, f }))));
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO colegio(nombre) SELECT DISTINCT json_extract(value, '$.colegio') FROM json_each(?)").bind(listas),
+    env.DB.prepare(`
+      INSERT OR IGNORE INTO curso(colegio_id, nombre)
+      SELECT c.id, json_extract(j.value, '$.curso') FROM json_each(?) j JOIN colegio c ON c.nombre = json_extract(j.value, '$.colegio')
+    `).bind(listas),
+    env.DB.prepare(`
+      INSERT INTO listas(vendedor_id, origen, estado, creada_en, nombre, categoria, anio_escolar, colegio_id, curso_id, guardada)
+      SELECT ?, 'MANUAL', 'EN_REVISION', ?, json_extract(j.value, '$.nombre'), ?, json_extract(j.value, '$.anio_escolar'), c.id, cu.id, 1
+      FROM json_each(?) j
+      JOIN colegio c ON c.nombre = json_extract(j.value, '$.colegio')
+      JOIN curso cu ON cu.colegio_id = c.id AND cu.nombre = json_extract(j.value, '$.curso')
+      WHERE NOT EXISTS (SELECT 1 FROM listas x WHERE x.guardada = 1 AND x.categoria = ? AND x.nombre = json_extract(j.value, '$.nombre'))
+      ORDER BY j.key DESC
+    `).bind(vendedorId, nowIso(), CATEGORIA_LISTAS_ESCOLARES, listas, CATEGORIA_LISTAS_ESCOLARES),
+    env.DB.prepare(`
+      INSERT INTO detalle_lista(lista_id, texto_original, cantidad, articulo_id, producto_id, estado, confianza)
+      SELECT l.id, j.t, j.c, a.id,
+             (SELECT p.id FROM producto p WHERE p.articulo_id = a.id ORDER BY p.precio, p.id LIMIT 1),
+             CASE WHEN a.id IS NULL THEN 'NO_ENCONTRADO' ELSE j.e END, CASE WHEN a.id IS NULL THEN 0 ELSE j.f END
+      FROM (SELECT key AS k, json_extract(value, '$.n') AS n, json_extract(value, '$.t') AS t, json_extract(value, '$.c') AS c,
+                   json_extract(value, '$.a') AS an, json_extract(value, '$.e') AS e, json_extract(value, '$.f') AS f FROM json_each(?)) j
+      JOIN listas l ON l.id = (SELECT MAX(id) FROM listas WHERE guardada = 1 AND categoria = ? AND nombre = j.n)
+      LEFT JOIN articulo a ON a.nombre = j.an AND j.an <> ''
+      WHERE NOT EXISTS (SELECT 1 FROM detalle_lista d WHERE d.lista_id = l.id)
+      ORDER BY j.k
+    `).bind(lineas, CATEGORIA_LISTAS_ESCOLARES),
+  ]);
+  listasEscolaresListas = true;
+  return faltan.length;
 }
 
 export async function guardarLista(env, listaId, vendedorId, metadatos) {

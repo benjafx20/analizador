@@ -1,7 +1,7 @@
 import { handleAdminRoute } from './admin.js';
 import {
   HttpError, asociarCodigo, boletaDe, buscarArticulos, buscarProductos, confirmarLista, crearLista, editarLista, generarTicket,
-  guardarLista, listaDelVendedor, listasGuardadas, reutilizarLista, serializarLista, sincronizarStockPos, validarMetadatos,
+  guardarLista, listaDelVendedor, listasGuardadas, sembrarListasEscolares, reutilizarLista, serializarLista, sincronizarStockPos, validarMetadatos,
 } from './listas.js';
 import { LectorError, MAX_ARCHIVOS, MAX_BYTES, MAX_BYTES_TOTALES, detectarMime, extraerLineas } from './lector.js';
 import { MAX_IMAGE_BYTES, detectImageType, normalizeText, parseListLine } from './utils.js';
@@ -296,7 +296,10 @@ async function confirmList(request, env, listId, user) {
   });
 }
 
-const savedLists = async (request, env) => json({ resultados: await listasGuardadas(env, new URL(request.url).searchParams.get('q')) });
+async function savedLists(request, env, user) {
+  try { await sembrarListasEscolares(env, user.id); } catch (error) { console.error('No se pudieron precargar las listas escolares', error); }
+  return json({ resultados: await listasGuardadas(env, new URL(request.url).searchParams.get('q')) });
+}
 async function saveList(request, env, listId, user) {
   return conErrores(async () => {
     const data = await bodyJson(request);
@@ -457,7 +460,7 @@ async function dispatch(request, env) {
   }
   if (path === '/api/listas/guardadas/' && method === 'GET') {
     access = await requireRole(request, env, ['Vendedor']);
-    return access.error || savedLists(request, env);
+    return access.error || savedLists(request, env, access.session);
   }
   const saveMatch = path.match(/^\/api\/listas\/(\d+)\/guardar\/$/);
   if (saveMatch && method === 'POST') {

@@ -101,11 +101,9 @@ Para una UI alojada en otro origen, configura `ALLOWED_ORIGINS` con orígenes ex
 
 ### Listas escolares guardadas
 
-`seed/listas/listas_2026.json` trae 28 listas 2026 (Colegio Las Rastras y Colegio Inglés de Talca, de Pre Kínder a IV Medio). Para dejarlas en «Listas guardadas»:
+El analizador trae 28 listas 2026 (Colegio Las Rastras y Colegio Inglés de Talca, de Pre Kínder a IV Medio) en `src/listas_semilla.js`; la versión legible está en `seed/listas/listas_2026.json`. **Se cargan solas**: la primera vez que un vendedor abre «Listas guardadas» después de desplegar, el Worker agrega las que falten (si el catálogo ya tiene productos). No hace falta correr comandos ni migraciones.
 
-    node scripts/import-listas.mjs https://TU-ANALIZADOR.workers.dev <usuario_vendedor>
-
-Pide la contraseña sin mostrarla (o la lee de `LISTAS_CLAVE`), usa la API normal (ingreso manual + guardar) y salta las listas ya guardadas con el mismo nombre, colegio y curso. `--dry-run` solo muestra lo que cargaría.
+Para cargar otras listas a mano también está `node scripts/import-listas.mjs https://TU-ANALIZADOR.workers.dev <usuario_vendedor> [archivo.json]`, que usa la API normal (ingreso manual + guardar) y salta las ya guardadas.
 
 ## Port del analizador Django vigente
 Se portó a Worker + D1 lo que el Django vigente tiene y el Worker no tenía: listas con nombre, colegio, curso, año y categoría; varias fotos o PDF por lista; producto concreto por línea con precio unitario y total; búsqueda de productos por texto o código de barras; asociación de códigos desconocidos; edición después del análisis; listas guardadas y reutilizables; ticket y boleta de cotización con nombre; roles reducidos a Vendedor. Las pruebas usan SQLite real (`node:sqlite`, `test/helpers/d1.js`) con las tres migraciones; no se probó contra D1 remoto ni con Gemini real.
