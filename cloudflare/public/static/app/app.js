@@ -9,6 +9,9 @@ if (typeof React === 'undefined' || typeof ReactDOM === 'undefined' || typeof ht
   throw new Error('Librerías no cargadas');
 }
 window.addEventListener('error', (e) => mostrarError(e.message));
+/* Sin zoom libre: iOS ignora user-scalable=no del viewport, así que se bloquean también el pellizco y el doble toque. */
+['gesturestart', 'gesturechange'].forEach((tipo) => window.addEventListener(tipo, (e) => e.preventDefault(), { passive: false }));
+window.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 const { useState, useEffect, useRef } = React;
 const html = htm.bind(React.createElement);
 const MAX_ARCHIVOS_LISTA = 5;
@@ -94,6 +97,16 @@ function Escanear({ onLista, onBuscar }) {
     }
   }, [camaraAbierta]);
   useEffect(() => () => stream.current?.getTracks().forEach((pista) => pista.stop()), []);
+  // Las miniaturas usan URLs locales (blob:): se liberan al borrar fotos o al salir de la pantalla.
+  const fotosRef = useRef([]);
+  useEffect(() => { fotosRef.current = fotosCamara; }, [fotosCamara]);
+  useEffect(() => () => fotosRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
+  // Con la cámara a pantalla completa, la página de fondo no se desplaza.
+  useEffect(() => {
+    document.body.classList.toggle('camara-activa', camaraAbierta);
+    return () => document.body.classList.remove('camara-activa');
+  }, [camaraAbierta]);
+  const [destello, setDestello] = useState(false);
   const detenerCamara = () => {
     stream.current?.getTracks().forEach((pista) => pista.stop());
     stream.current = null;
@@ -151,11 +164,26 @@ function Escanear({ onLista, onBuscar }) {
         setError('No se pudo capturar la foto. Inténtalo otra vez.');
         return;
       }
-      setFotosCamara((actuales) => [...actuales, new File([blob], `lista-${actuales.length + 1}.jpg`, { type: 'image/jpeg' })]);
+      setDestello(true); setTimeout(() => setDestello(false), 180);
+      setFotosCamara((actuales) => actuales.length >= MAX_ARCHIVOS_LISTA ? actuales : [...actuales, {
+        archivo: new File([blob], `lista-${Date.now()}.jpg`, { type: 'image/jpeg' }),
+        url: URL.createObjectURL(blob),
+      }]);
     }, 'image/jpeg', 0.9);
   };
-  const analizarFotosCamara = () => analizarArchivos(fotosCamara);
-  const descartarFotosCamara = () => setFotosCamara([]);
+  const analizarFotosCamara = () => analizarArchivos(fotosCamara.map((f) => f.archivo));
+  const borrarFoto = (indice) => setFotosCamara((actuales) => actuales.filter((f, i) => {
+    if (i === indice) URL.revokeObjectURL(f.url);
+    return i !== indice;
+  }));
+  const descartarFotosCamara = () => setFotosCamara((actuales) => { actuales.forEach((f) => URL.revokeObjectURL(f.url)); return []; });
+  const miniaturas = (oscuro) => html`<div className=${'miniaturas' + (oscuro ? ' oscuro' : '')}>
+    ${fotosCamara.map((f, i) => html`<figure key=${f.url} className="miniatura">
+      <img src=${f.url} alt=${`Foto ${i + 1}`} />
+      <figcaption>${i + 1}</figcaption>
+      <button type="button" className="miniatura-x" aria-label=${`Borrar foto ${i + 1}`} onClick=${() => borrarFoto(i)}>×</button>
+    </figure>`)}
+  </div>`;
   const enviarManual = async () => {
     setError('');
     try {
@@ -170,19 +198,32 @@ function Escanear({ onLista, onBuscar }) {
     <p className="sub">Sube o fotografía una lista. Todos los archivos que elijas juntos forman una sola cotización.</p>
     <div className="scanner-actions">
       <button className="btn sec" disabled=${leyendo} onClick=${onBuscar}>BUSCAR LISTAS GUARDADAS</button>
-      ${camaraAbierta && html`<video ref=${video} className="camara video-camara" autoPlay playsInline />`}
       ${leyendo && html`<p className="aviso">Leyendo la lista…</p>`}
       <input ref=${input} type="file" accept="image/*,application/pdf,.pdf" multiple onChange=${subir} style=${S('display:none')} />
-      ${camaraAbierta ? html`<div className="camera-actions">
-        <button className="btn" disabled=${leyendo} onClick=${tomarFoto}>CAPTURAR FOTO</button>
-        <p className="sub">${fotosCamara.length} de ${MAX_ARCHIVOS_LISTA} foto(s) capturada(s)</p>
-        <button className="btn" disabled=${leyendo || !fotosCamara.length} onClick=${analizarFotosCamara}>ANALIZAR ${fotosCamara.length} FOTO(S)</button>
-        <button className="btn sec" disabled=${leyendo} onClick=${detenerCamara}>CERRAR CÁMARA</button>
-      </div>` : html`<button className="btn" disabled=${leyendo} onClick=${abrirCamara}>📷 FOTOGRAFIAR LISTA</button>`}
+      ${camaraAbierta && html`<div className="camara-full" role="dialog" aria-modal="true" aria-label="Cámara para fotografiar la lista">
+        <video ref=${video} className="camara-full-video" autoPlay playsInline muted />
+        ${destello && html`<div className="camara-destello"></div>`}
+        <div className="camara-full-top">
+          <span className="camara-contador" aria-live="polite">${fotosCamara.length} de ${MAX_ARCHIVOS_LISTA} fotos</span>
+          ${fotosCamara.length > 0 && html`<button type="button" className="camara-txt" disabled=${leyendo} onClick=${descartarFotosCamara}>Borrar todas</button>`}
+          <button type="button" className="camara-cerrar" aria-label="Cerrar cámara" disabled=${leyendo} onClick=${detenerCamara}>×</button>
+        </div>
+        <div className="camara-full-bottom">
+          ${fotosCamara.length > 0 && miniaturas(true)}
+          <div className="camara-controles">
+            <span></span>
+            <button type="button" className="camara-disparador" aria-label="Capturar foto" disabled=${leyendo || fotosCamara.length >= MAX_ARCHIVOS_LISTA} onClick=${tomarFoto}></button>
+            <button type="button" className="camara-analizar" disabled=${leyendo || !fotosCamara.length} onClick=${analizarFotosCamara}>${leyendo ? 'Leyendo…' : `Analizar (${fotosCamara.length})`}</button>
+          </div>
+          ${fotosCamara.length >= MAX_ARCHIVOS_LISTA && html`<p className="camara-limite">Llegaste al máximo de ${MAX_ARCHIVOS_LISTA} fotos. Borra una para tomar otra.</p>`}
+        </div>
+      </div>`}
+      <button className="btn" disabled=${leyendo} onClick=${abrirCamara}>📷 FOTOGRAFIAR LISTA</button>
       ${!camaraAbierta && fotosCamara.length > 0 && html`<div className="camera-actions tarjeta">
-        <p>${fotosCamara.length} foto(s) lista(s) para analizar.</p>
+        <p>${fotosCamara.length} foto(s) lista(s) para analizar. Toca la × de una foto para borrarla.</p>
+        ${miniaturas(false)}
         <button className="btn" disabled=${leyendo} onClick=${analizarFotosCamara}>ANALIZAR ${fotosCamara.length} FOTO(S)</button>
-        <button className="btn sec" disabled=${leyendo} onClick=${descartarFotosCamara}>DESCARTAR FOTOS</button>
+        <button className="btn sec" disabled=${leyendo} onClick=${descartarFotosCamara}>BORRAR TODAS LAS FOTOS</button>
       </div>`}
       <button className="btn sec" disabled=${leyendo} onClick=${() => input.current.click()}>SUBIR FOTOS Y/O PDF</button>
       <p className="sub scanner-help">Hasta 5 archivos combinados, máximo 5 MB cada uno y 12 MB en total.</p>

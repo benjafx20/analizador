@@ -188,3 +188,31 @@ table { width:100%; border-collapse:collapse; font-size:15px; } th, td { text-al
 .toast-x { background:none; border:0; color:#fff; font-size:24px; line-height:1; cursor:pointer; padding:0 2px; min-width:32px; min-height:32px; }
 @keyframes toast-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
 @media print { .toasts { display:none; } }
+
+/* Sin zoom libre: no hay zoom por doble toque; el pellizco se bloquea en app.js. */
+html, body { touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+
+/* Cámara a pantalla completa para fotografiar listas. */
+body.camara-activa { overflow:hidden; }
+.camara-full { position:fixed; inset:0; z-index:900; background:#000; color:#fff; display:flex; flex-direction:column; touch-action:none; }
+.camara-full-video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+.camara-destello { position:absolute; inset:0; background:#fff; opacity:.7; pointer-events:none; }
+.camara-full-top, .camara-full-bottom { position:relative; z-index:1; }
+.camara-full-top { display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; background:linear-gradient(rgba(0,0,0,.65), transparent); }
+.camara-contador { background:rgba(0,0,0,.55); border-radius:999px; padding:8px 14px; font-weight:700; font-size:16px; margin-right:auto; }
+.camara-txt { background:rgba(0,0,0,.55); color:#fff; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:8px 14px; font-size:15px; font-weight:600; cursor:pointer; min-height:40px; }
+.camara-cerrar { background:rgba(0,0,0,.55); color:#fff; border:0; border-radius:50%; width:44px; height:44px; font-size:28px; line-height:1; cursor:pointer; }
+.camara-full-bottom { margin-top:auto; padding:10px 12px calc(env(safe-area-inset-bottom) + 18px); background:linear-gradient(transparent, rgba(0,0,0,.75)); }
+.camara-controles { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; }
+.camara-disparador { width:76px; height:76px; border-radius:50%; border:5px solid #fff; background:rgba(255,255,255,.35); box-shadow:0 0 0 3px rgba(0,0,0,.35); cursor:pointer; }
+.camara-disparador:active:not(:disabled) { background:#fff; transform:scale(.94); }
+.camara-disparador:disabled { opacity:.4; cursor:not-allowed; }
+.camara-analizar { justify-self:end; background:#fff; color:var(--azul); border:0; border-radius:999px; padding:12px 18px; font-weight:800; font-size:16px; cursor:pointer; min-height:48px; }
+.camara-analizar:disabled { opacity:.45; cursor:not-allowed; }
+.camara-limite { margin:10px 0 0; text-align:center; font-size:14px; color:#ffe3a3; }
+.miniaturas { display:flex; gap:10px; overflow-x:auto; padding:4px 2px 12px; }
+.miniatura { position:relative; margin:0; flex:0 0 auto; width:68px; height:88px; border-radius:10px; overflow:hidden; border:2px solid var(--borde); background:#111; }
+.miniaturas.oscuro .miniatura { border-color:rgba(255,255,255,.8); }
+.miniatura img { width:100%; height:100%; object-fit:cover; display:block; }
+.miniatura figcaption { position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,.65); color:#fff; font-size:12px; font-weight:700; border-radius:6px; padding:1px 6px; }
+.miniatura-x { position:absolute; top:2px; right:2px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(189,53,71,.95); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
