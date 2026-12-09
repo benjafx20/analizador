@@ -45,9 +45,12 @@ const parseCookies = (header) => Object.fromEntries(String(header ?? '').split('
   const i = part.indexOf('=');
   return i < 0 ? ['', ''] : [part.slice(0, i).trim(), safeDecode(part.slice(i + 1).trim())];
 }).filter(([key]) => key));
+// La cookie de sesión va con HttpOnly: el JavaScript de la página no la necesita y así no se puede robar con XSS.
+// La de CSRF no lleva HttpOnly porque el frontend la lee para mandarla en X-CSRFToken (doble envío).
 const cookie = (request, name, value, maxAge) => {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
-  return `${name}=${encodeURIComponent(value)}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  const httpOnly = name === COOKIE_SESSION ? '; HttpOnly' : '';
+  return `${name}=${encodeURIComponent(value)}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}${httpOnly}`;
 };
 const cookieHeaders = (entries) => {
   const headers = new Headers();
