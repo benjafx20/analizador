@@ -266,6 +266,7 @@ function ListasGuardadas({ onVolver, onUsar }) {
     catch (err) { setError(err.message); setUsando(null); }
   };
   return html`<main className="pagina">
+    <button className="link" onClick=${onVolver}>‹ Volver a escanear</button>
     <h1 className="grande" style=${S('font-size:26px;margin-top:10px')}>Listas guardadas</h1>
     <p className="sub">Busca por nombre, colegio, año, curso, categoría o por un artículo leído. Las listas están disponibles para todos los vendedores.</p>
     <label>Buscar listas<input value=${consulta} onInput=${(e) => setConsulta(e.target.value)} placeholder="Ej. Buen Pastor, 2026, cuaderno" /></label>
@@ -551,8 +552,44 @@ function Revision({ lista, onLista, onContinuar, onVolver }) {
   </main>`;
 }
 
+/* ---------- Guardar la lista de la cotización en «Listas guardadas» (desde el resumen) ---------- */
+function GuardarEnListas({ lista, onLista }) {
+  const [abierto, setAbierto] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const [datos, setDatos] = useState({
+    nombre: lista.nombre || '', colegio: lista.colegio || '', curso: lista.curso || '',
+    anio_escolar: lista.anio_escolar || '', categoria: lista.categoria || '',
+  });
+  const campo = (clave) => (e) => setDatos({ ...datos, [clave]: e.target.value });
+  const guardar = async (event) => {
+    event.preventDefault();
+    setGuardando(true); setError('');
+    try { onLista(await api(`/api/listas/${lista.lista_id}/guardar/`, { body: datos })); setAbierto(false); }
+    catch (e) { setError(e.message); }
+    setGuardando(false);
+  };
+  if (lista.guardada) return html`<p className="guardada-aviso no-print">✓ Esta lista está guardada en Listas guardadas.</p>`;
+  return html`<section className="tarjeta guardar-opcional no-print">
+    ${abierto ? html`<form className="guardar-form" onSubmit=${guardar}>
+      <h2>Guardar en Listas guardadas</h2>
+      <label>Nombre de la lista<input value=${datos.nombre} maxLength="120" onInput=${campo('nombre')} placeholder="Ej.: 1° Básico 2026" /></label>
+      <label>Colegio (opcional)<input value=${datos.colegio} maxLength="120" onInput=${campo('colegio')} /></label>
+      <label>Curso (opcional)<input value=${datos.curso} maxLength="50" onInput=${campo('curso')} /></label>
+      <label>Año escolar (opcional)<input type="number" min="1900" max="2200" value=${datos.anio_escolar} onInput=${campo('anio_escolar')} /></label>
+      <label>Categoría (opcional)<input value=${datos.categoria} maxLength="80" onInput=${campo('categoria')} /></label>
+      ${error && html`<p className="error">${error}</p>`}
+      <div className="guardar-acciones">
+        <button className="btn" type="submit" disabled=${guardando}>${guardando ? 'GUARDANDO…' : 'GUARDAR LISTA'}</button>
+        <button className="btn sec" type="button" disabled=${guardando} onClick=${() => setAbierto(false)}>CANCELAR</button>
+      </div>
+    </form>` : html`<button className="btn sec" onClick=${() => setAbierto(true)}>💾 GUARDAR EN LISTAS GUARDADAS</button>`}
+  </section>`;
+}
+
 /* ---------------------- Boleta de cotización: guarda el ticket para que la caja lo finalice ---------------------- */
-function Boleta({ listaId, onVolver, onNueva }) {
+function Boleta({ lista, onLista, onVolver, onNueva }) {
+  const listaId = lista.lista_id;
   const [b, setB] = useState(null);
   const [ref, setRef] = useState('');
   const [error, setError] = useState('');
@@ -563,8 +600,9 @@ function Boleta({ listaId, onVolver, onNueva }) {
   useEffect(() => { cargar(''); }, []);
   if (!b) return html`<main className="pagina"><p className=${error ? 'error' : 'sub'}>${error || 'Generando la cotización…'}</p>${error && html`<button className="btn sec" onClick=${onVolver}>‹ Volver</button>`}</main>`;
   return html`<main className="pagina">
+    <button className="link no-print" onClick=${onVolver}>‹ Volver a editar</button>
     <div className="no-print tarjeta"><label>Nombre de la cotización (opcional)
-      <input placeholder="Ej.: Familia Pérez · 1° Básico" value=${ref} maxLength="80" onInput=${(e) => setRef(e.target.value)} onBlur=${() => cargar(ref)} /></label></div>
+      <input placeholder="Ej.: 1° Básico · Colegio · 2026" value=${ref} maxLength="80" onInput=${(e) => setRef(e.target.value)} onBlur=${() => cargar(ref)} /></label></div>
     <article className="boleta">
       <header className="b-cab">
         <div className="b-logo">POS LIBRERÍA</div>
@@ -581,6 +619,7 @@ function Boleta({ listaId, onVolver, onNueva }) {
       <footer className="b-pie">Presente el N° ${b.numero_ticket} en caja para finalizar la compra · Los precios incluyen IVA · Sujeto a disponibilidad de stock</footer>
     </article>
     ${error && html`<p className="error no-print">${error}</p>`}
+    <${GuardarEnListas} lista=${lista} onLista=${onLista} />
     <p className="ticket-ok no-print">✓ El ticket <strong>${b.numero_ticket}</strong> quedó guardado. La caja ingresa este número para ver el resumen y finalizar la compra.</p>
     <div className="no-print acciones">
       <button className="btn sec" onClick=${() => window.print()}>🖨 Exportar PDF / Imprimir</button>
@@ -600,7 +639,7 @@ function Vendedor({ user, onSalir, onAdmin }) {
     ${paso === 'escanear' && html`<${Escanear} onLista=${(l) => { setLista(l); setPaso('revision'); }} onBuscar=${() => setPaso('guardadas')} />`}
     ${paso === 'guardadas' && html`<${ListasGuardadas} onVolver=${() => setPaso('escanear')} onUsar=${(l) => { setLista(l); setPaso('revision'); }} />`}
     ${paso === 'revision' && html`<${Revision} lista=${lista} onLista=${setLista} onContinuar=${() => setPaso('boleta')} onVolver=${nueva} />`}
-    ${paso === 'boleta' && html`<${Boleta} listaId=${lista.lista_id} onVolver=${() => setPaso('revision')} onNueva=${nueva} />`}`;
+    ${paso === 'boleta' && html`<${Boleta} lista=${lista} onLista=${setLista} onVolver=${() => setPaso('revision')} onNueva=${nueva} />`}`;
 }
 
 /* --------------------------------- App --------------------------------- */
