@@ -34,7 +34,8 @@ test('el análisis clasifica las líneas y sugiere el producto más barato de ca
   const { env } = nueva();
   const id = await lista(env);
   const datos = await serializarLista(env, id);
-  assert.deepEqual(datos.lineas.map((l) => l.estado), ['RECONOCIDO', 'RECONOCIDO', 'RECONOCIDO', 'DUDOSO', 'NO_ENCONTRADO']);
+  // «pegamento en barra» se reconoce como «Adhesivo en barra» gracias al vocabulario de librería (vocabulario.js).
+  assert.deepEqual(datos.lineas.map((l) => l.estado), ['RECONOCIDO', 'RECONOCIDO', 'RECONOCIDO', 'RECONOCIDO', 'NO_ENCONTRADO']);
   assert.deepEqual(datos.lineas.map((l) => l.producto?.sku ?? null), ['CU-001', 'LG-001', 'RG-001', 'AD-001', null]);
   assert.equal(datos.total, 3 * 1900 + 10 * 100 + 1200 + 2 * 700);
   assert.equal(datos.neto, 7815);

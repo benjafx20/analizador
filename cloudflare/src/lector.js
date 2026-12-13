@@ -10,6 +10,10 @@ export const PROMPT = 'Los archivos adjuntos muestran una lista de útiles escol
   + 'un arreglo JSON de textos, uno por cada ítem, con la cantidad al inicio si aparece '
   + '(ejemplo: "3 cuadernos universitarios 100 hojas"). '
   + 'Combina los ítems de todos los archivos y no repitas ítems que aparezcan en más de un archivo. '
+  + 'Copia cada ítem completo como está escrito, con tamaño, medidas, número de hojas, colores y marca, porque sirven '
+  + 'para elegir el producto. Si una línea pide dos productos distintos (ejemplo: "1 lápiz corrector y 1 regla de 20 cm"), '
+  + 'sepáralos en dos ítems. Quita solo indicaciones que no describen el producto (asignatura, "marcado con nombre", '
+  + '"forrado", "para uso en clases"). '
   + 'No incluyas nombres de personas, colegios, fechas ni títulos: solo los ítems.';
 
 export class LectorError extends Error {}
@@ -33,16 +37,12 @@ function toBase64(bytes) {
 
 const pausa = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** entradas: [{ mime, bytes }]. Devuelve la lista de textos que lee Gemini. */
-export async function extraerLineas(env, entradas, { esperar = pausa } = {}) {
+/** Llama a Gemini con reintentos ante 429/503 y devuelve el texto de la primera respuesta.
+ *  Lo usan la lectura de listas (abajo) y la elección de productos (elector.js). */
+export async function llamarGemini(env, partes, configuracion = {}, { esperar = pausa, modelo } = {}) {
   if (!env.GEMINI_API_KEY) throw new LectorError('Falta configurar GEMINI_API_KEY');
-  const partes = [{ text: PROMPT }];
-  for (const { mime, bytes } of entradas) {
-    if (detectarMime(bytes) !== mime) throw new LectorError('El archivo no coincide con su tipo declarado');
-    partes.push({ inline_data: { mime_type: mime, data: toBase64(bytes) } });
-  }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL || 'gemini-2.5-flash')}:generateContent`;
-  const cuerpo = JSON.stringify({ contents: [{ parts: partes }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo || env.GEMINI_MODEL || 'gemini-2.5-flash')}:generateContent`;
+  const cuerpo = JSON.stringify({ contents: [{ parts: partes }], generationConfig: { temperature: 0, responseMimeType: 'application/json', ...configuracion } });
   let datos;
   for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
     let respuesta;
@@ -61,8 +61,20 @@ export async function extraerLineas(env, entradas, { esperar = pausa } = {}) {
     try { datos = await respuesta.json(); } catch { throw new LectorError('Gemini devolvió una respuesta ilegible'); }
     break;
   }
+  try { return datos.candidates[0].content.parts[0].text; } catch { throw new LectorError('Respuesta inesperada del servicio de lectura'); }
+}
+
+/** entradas: [{ mime, bytes }]. Devuelve la lista de textos que lee Gemini. */
+export async function extraerLineas(env, entradas, opciones = {}) {
+  if (!env.GEMINI_API_KEY) throw new LectorError('Falta configurar GEMINI_API_KEY');
+  const partes = [{ text: PROMPT }];
+  for (const { mime, bytes } of entradas) {
+    if (detectarMime(bytes) !== mime) throw new LectorError('El archivo no coincide con su tipo declarado');
+    partes.push({ inline_data: { mime_type: mime, data: toBase64(bytes) } });
+  }
+  const texto = await llamarGemini(env, partes, {}, opciones);
   let lineas;
-  try { lineas = JSON.parse(datos.candidates[0].content.parts[0].text); } catch { throw new LectorError('Respuesta inesperada del servicio de lectura'); }
+  try { lineas = JSON.parse(texto); } catch { throw new LectorError('Respuesta inesperada del servicio de lectura'); }
   if (!Array.isArray(lineas)) throw new LectorError('Respuesta inesperada del servicio de lectura');
   return lineas.map((linea) => String(linea).trim()).filter(Boolean).slice(0, MAX_LINEAS);
 }

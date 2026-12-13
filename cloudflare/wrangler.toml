@@ -19,4 +19,8 @@ service = "punto-aparte-pos"
 
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
+# Gemini elige el artículo entre los candidatos del buscador (src/elector.js). "0" vuelve al emparejamiento solo por texto.
+ELECCION_IA = "1"
+# Tope de razonamiento de Gemini al elegir (tokens): equilibra precisión y espera.
+GEMINI_ELECCION_THINKING = "1024"
 POS_API_URL = "https://punto-aparte-pos.yoposisi277.workers.dev"
