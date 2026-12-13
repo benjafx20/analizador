@@ -38,6 +38,12 @@ async function api(ruta, opciones = {}) {
   const r = await fetch(ruta, { method: opciones.method || (cuerpo ? 'POST' : 'GET'), headers, body: cuerpo, credentials: 'same-origin' });
   let datos = {};
   try { datos = await r.json(); } catch (e) { /* sin cuerpo JSON */ }
+  // Si la cookie csrftoken quedó desfasada de la sesión (otra pestaña, un cierre de sesión que falló, etc.),
+  // se pide de nuevo el token de la sesión y se reintenta una sola vez.
+  if (r.status === 403 && datos.detalle === 'CSRF inválido' && !opciones.reintento && ruta !== '/api/auth/csrf/') {
+    await fetch('/api/auth/csrf/', { credentials: 'same-origin' });
+    return api(ruta, { ...opciones, reintento: true });
+  }
   if (!r.ok) {
     const err = new Error(Array.isArray(datos.detalle) ? datos.detalle.join(' ') : (datos.detalle || 'Error ' + r.status));
     err.status = r.status;
@@ -46,9 +52,12 @@ async function api(ruta, opciones = {}) {
   return datos;
 }
 
-function Cabecera({ user, onSalir, titulo, onVentas, onAdmin }) {
+function Cabecera({ user, onSalir, titulo, onVentas, onAdmin, onVolver }) {
   return html`<header className="cab">
-    <div><small>POS LIBRERÍA</small><h1>${titulo}</h1></div>
+    <div className="cab-izq">
+      ${onVolver && html`<button className="cab-volver" onClick=${onVolver} aria-label="Volver">‹ Volver</button>`}
+      <div><small>POS LIBRERÍA</small><h1>${titulo}</h1></div>
+    </div>
     ${user && html`<div className="usr"><span>${user.usuario} · ${user.rol}</span>
       ${onVentas && html`<button className="link" onClick=${onVentas}>Ir a ventas</button>`}
       ${onAdmin && html`<button className="link" onClick=${onAdmin}>Administración</button>`}
@@ -266,7 +275,6 @@ function ListasGuardadas({ onVolver, onUsar }) {
     catch (err) { setError(err.message); setUsando(null); }
   };
   return html`<main className="pagina">
-    <button className="link" onClick=${onVolver}>‹ Volver a escanear</button>
     <h1 className="grande" style=${S('font-size:26px;margin-top:10px')}>Listas guardadas</h1>
     <p className="sub">Busca por nombre, colegio, año, curso, categoría o por un artículo leído. Las listas están disponibles para todos los vendedores.</p>
     <label>Buscar listas<input value=${consulta} onInput=${(e) => setConsulta(e.target.value)} placeholder="Ej. Buen Pastor, 2026, cuaderno" /></label>
@@ -600,7 +608,6 @@ function Boleta({ lista, onLista, onVolver, onNueva }) {
   useEffect(() => { cargar(''); }, []);
   if (!b) return html`<main className="pagina"><p className=${error ? 'error' : 'sub'}>${error || 'Generando la cotización…'}</p>${error && html`<button className="btn sec" onClick=${onVolver}>‹ Volver</button>`}</main>`;
   return html`<main className="pagina">
-    <button className="link no-print" onClick=${onVolver}>‹ Volver a editar</button>
     <div className="no-print tarjeta"><label>Nombre de la cotización (opcional)
       <input placeholder="Ej.: 1° Básico · Colegio · 2026" value=${ref} maxLength="80" onInput=${(e) => setRef(e.target.value)} onBlur=${() => cargar(ref)} /></label></div>
     <article className="boleta">
@@ -635,7 +642,9 @@ function Vendedor({ user, onSalir, onAdmin }) {
   const [lista, setLista] = useState(null);
   const nueva = () => { setPaso('escanear'); setLista(null); };
   const titulo = { escanear: 'Escanear lista', guardadas: 'Listas guardadas', revision: 'Revisar productos', boleta: 'Resumen de la cotización' }[paso];
-  return html`<${Cabecera} user=${user} onSalir=${onSalir} onAdmin=${onAdmin} titulo=${titulo} />
+  // Botón «‹ Volver» fijo en la cabecera: siempre visible, sin bajar hasta el final de la página.
+  const volver = { guardadas: () => setPaso('escanear'), revision: nueva, boleta: () => setPaso('revision') }[paso];
+  return html`<${Cabecera} user=${user} onSalir=${onSalir} onAdmin=${onAdmin} titulo=${titulo} onVolver=${volver} />
     ${paso === 'escanear' && html`<${Escanear} onLista=${(l) => { setLista(l); setPaso('revision'); }} onBuscar=${() => setPaso('guardadas')} />`}
     ${paso === 'guardadas' && html`<${ListasGuardadas} onVolver=${() => setPaso('escanear')} onUsar=${(l) => { setLista(l); setPaso('revision'); }} />`}
     ${paso === 'revision' && html`<${Revision} lista=${lista} onLista=${setLista} onContinuar=${() => setPaso('boleta')} onVolver=${nueva} />`}

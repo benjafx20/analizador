@@ -131,9 +131,12 @@ async function requireRole(request, env, roles) {
   return { session };
 }
 
-async function csrf(request) {
-  const value = randomHex(48);
-  return json({ detalle: 'ok' }, 200, cookieHeaders([cookie(request, COOKIE_CSRF, value, DAY_MS)]));
+// Con una sesión válida, la cookie CSRF se alinea con el token de esa sesión (antes se generaba uno nuevo al azar
+// y dejaba la sesión con «CSRF inválido» en cada acción, p. ej. tras un intento de cierre de sesión fallido).
+async function csrf(request, env) {
+  const session = env?.DB ? await getSession(request, env) : null;
+  const value = session?.csrf_token || randomHex(48);
+  return json({ detalle: 'ok' }, 200, cookieHeaders([cookie(request, COOKIE_CSRF, value, 14 * 24 * 60 * 60)]));
 }
 
 async function enter(request, env) {
@@ -429,7 +432,7 @@ async function dispatch(request, env) {
     }
   }
   if (method === 'OPTIONS') return new Response(null, { status: 204 });
-  if (method === 'GET' && path === '/api/auth/csrf/') return csrf(request);
+  if (method === 'GET' && path === '/api/auth/csrf/') return csrf(request, env);
   if (method === 'POST' && path === '/api/auth/entrar/') {
     const value = parseCookies(request.headers.get('cookie'))[COOKIE_CSRF];
     if (!value || request.headers.get('x-csrftoken') !== value) return fail('CSRF inválido', 403);
@@ -438,7 +441,9 @@ async function dispatch(request, env) {
   if (method === 'POST' && path === '/api/auth/salir/') return logout(request, env);
   if (method === 'GET' && path === '/api/auth/yo/') {
     const session = await getSession(request, env);
-    return session ? json({ usuario: session.username, rol: session.role }) : fail('No autenticado', 401);
+    return session
+      ? json({ usuario: session.username, rol: session.role }, 200, cookieHeaders([cookie(request, COOKIE_CSRF, session.csrf_token, 14 * 24 * 60 * 60)]))
+      : fail('No autenticado', 401);
   }
   let access;
   if (path === '/api/listas/escanear/' && method === 'POST') {
