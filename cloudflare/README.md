@@ -21,7 +21,9 @@ El cliente web (vendedor y panel de administración) se publica desde `public/` 
 
 ## Configuración
 
-Secretos y variables: `GEMINI_API_KEY` y `POS_INTEGRATION_TOKEN` (secrets); `GEMINI_MODEL` (opcional, por defecto `gemini-2.5-flash`) y `POS_API_URL` (URL HTTPS base del POS).
+Secretos y variables: `GEMINI_API_KEY` y `POS_INTEGRATION_TOKEN` (secrets); `GEMINI_MODEL` (opcional, por defecto `gemini-2.5-flash`), `POS_API_URL` (URL HTTPS base del POS), `ELECCION_IA` (`"1"` activa la elección con Gemini) y `GEMINI_ELECCION_THINKING` (tope de razonamiento al elegir).
+
+Búsqueda de productos: cada línea pasa por `src/buscador.js`, que compara la línea original y su versión traducida al vocabulario del catálogo (`src/vocabulario.js`: plumón → marcador, pegamento en barra → adhesivo en barra, etc.) y arma los 15 artículos candidatos. Con `GEMINI_API_KEY` y `ELECCION_IA = "1"`, `src/elector.js` envía todas las líneas con sus candidatos en una sola llamada y Gemini elige el artículo o ninguno. Solo se aceptan ids ofrecidos; si Gemini falla, queda el emparejamiento por texto. Los sinónimos aprobados se aplican antes y no pasan por Gemini; las correcciones pendientes de aprobar van primeras entre los candidatos. `test/fixtures/emparejamiento_gold.json` tiene las respuestas aceptables de las 150 líneas más frecuentes de las listas 2026 y `test/busqueda_ia.test.js` mide contra ellas.
 
 1. Instalar Node.js y ejecutar `npm install` dentro de `cloudflare/`.
 2. Crear una base vacía: `npx wrangler d1 create libreria-analizador`.

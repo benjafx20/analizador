@@ -1,0 +1,1142 @@
+{
+ "nota": "Respuestas aceptables por línea (150 líneas únicas más frecuentes de las 28 listas 2026, contra el catálogo de demo). \"x*\" = cualquier artículo que empiece por x; NULL = es correcto no emparejar.",
+ "lineas": [
+  {
+   "texto": "Lápices grafito",
+   "veces": 18,
+   "aceptados": [
+    "Lápiz grafito",
+    "Set de lapices grafito graduados Torre",
+    "Lápiz"
+   ]
+  },
+  {
+   "texto": "Block de cartulinas de colores",
+   "veces": 14,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Tabla periódica",
+   "veces": 13,
+   "aceptados": [
+    "Lamina tabla periodica"
+   ]
+  },
+  {
+   "texto": "estuche",
+   "veces": 13,
+   "aceptados": [
+    "Estuche"
+   ]
+  },
+  {
+   "texto": "goma de borrar blanda (miga)",
+   "veces": 13,
+   "aceptados": [
+    "Goma de borrar"
+   ]
+  },
+  {
+   "texto": "sacapunta con depósito",
+   "veces": 13,
+   "aceptados": [
+    "Sacapuntas"
+   ]
+  },
+  {
+   "texto": "caja de lápices de 12 colores (grandes)",
+   "veces": 13,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "Pegamento en barra",
+   "veces": 12,
+   "aceptados": [
+    "Adhesivo en barra*"
+   ]
+  },
+  {
+   "texto": "destacadores",
+   "veces": 12,
+   "aceptados": [
+    "Destacador*"
+   ]
+  },
+  {
+   "texto": "tijera punta roma de buena calidad",
+   "veces": 12,
+   "aceptados": [
+    "Tijera*"
+   ]
+  },
+  {
+   "texto": "cuaderno de matemática universitario 100 hojas",
+   "veces": 11,
+   "aceptados": [
+    "Cuaderno universitario 7 mm 100 hojas",
+    "Cuaderno universitario 100 hojas",
+    "Cuaderno universitario 7 mm"
+   ]
+  },
+  {
+   "texto": "Tijeras punta roma",
+   "veces": 9,
+   "aceptados": [
+    "Tijera*"
+   ]
+  },
+  {
+   "texto": "Goma",
+   "veces": 9,
+   "aceptados": [
+    "Goma de borrar"
+   ]
+  },
+  {
+   "texto": "Regla de 30 cms",
+   "veces": 9,
+   "aceptados": [
+    "Regla 30 cm"
+   ]
+  },
+  {
+   "texto": "pegamento adhesivo en barra",
+   "veces": 9,
+   "aceptados": [
+    "Adhesivo en barra*"
+   ]
+  },
+  {
+   "texto": "lápiz pasta rojo",
+   "veces": 9,
+   "aceptados": [
+    "Lápiz pasta*",
+    "Set lapices pasta 3 unidades Pilot"
+   ]
+  },
+  {
+   "texto": "lápiz pasta azul o negro",
+   "veces": 9,
+   "aceptados": [
+    "Lápiz pasta*",
+    "Set lapices pasta 3 unidades Pilot"
+   ]
+  },
+  {
+   "texto": "cuaderno matemática college 60 hojas",
+   "veces": 9,
+   "aceptados": [
+    "Cuaderno college",
+    "Cuaderno college 5 mm",
+    "Cuaderno college 7 mm 80 hojas",
+    "Cuaderno college 80 hojas"
+   ]
+  },
+  {
+   "texto": "carpeta plastificada con archivador",
+   "veces": 9,
+   "aceptados": [
+    "Carpeta",
+    "Archivador"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 80 hojas cuadriculadas. Transparente",
+   "veces": 8,
+   "aceptados": [
+    "Cuaderno college 80 hojas",
+    "Cuaderno college 7 mm 80 hojas"
+   ]
+  },
+  {
+   "texto": "Croquera mediana",
+   "veces": 8,
+   "aceptados": [
+    "Cuaderno croquis*"
+   ]
+  },
+  {
+   "texto": "Block medium",
+   "veces": 8,
+   "aceptados": [
+    "Block de dibujo*"
+   ]
+  },
+  {
+   "texto": "Set de acrílicos",
+   "veces": 8,
+   "aceptados": [
+    "Set acrilico Motarro",
+    "Set acrilicos Artel",
+    "Set de acrilicos Motarro 12 colores 6ml",
+    "Pintura acrilica Motarro"
+   ]
+  },
+  {
+   "texto": "Set de pinceles planos",
+   "veces": 8,
+   "aceptados": [
+    "Pincel"
+   ]
+  },
+  {
+   "texto": "Tarro para el agua",
+   "veces": 8,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Paño absorbente",
+   "veces": 8,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Regla de 20 cm",
+   "veces": 7,
+   "aceptados": [
+    "Regla 20 cm"
+   ]
+  },
+  {
+   "texto": "Carpeta plastificada con Acoclip Oficio",
+   "veces": 7,
+   "aceptados": [
+    "Carpeta"
+   ]
+  },
+  {
+   "texto": "Caja de lápices de 12 colores",
+   "veces": 7,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "blocks de dibujo médium nº 99",
+   "veces": 7,
+   "aceptados": [
+    "Block de dibujo*"
+   ]
+  },
+  {
+   "texto": "caja plástica mediana para guardar los materiales",
+   "veces": 7,
+   "aceptados": [
+    "Caja 6 litros con manilla",
+    "Caja organizadora 6l"
+   ]
+  },
+  {
+   "texto": "Caja de témpera sólida de 12 colores",
+   "veces": 6,
+   "aceptados": [
+    "Tempe30680ra solida 12 colores Torre",
+    "Témpera*"
+   ]
+  },
+  {
+   "texto": "Carpeta con acoclip",
+   "veces": 6,
+   "aceptados": [
+    "Carpeta"
+   ]
+  },
+  {
+   "texto": "Set de plumones de 12 colores",
+   "veces": 6,
+   "aceptados": [
+    "Marcador*",
+    "Maracador delgado 12 colores Faber Castell",
+    "Giotto stilonovo maxi 12 col"
+   ]
+  },
+  {
+   "texto": "Tira línea 0,5 negro",
+   "veces": 6,
+   "aceptados": [
+    "Tiralinea sense color Torre 0,5mm"
+   ]
+  },
+  {
+   "texto": "Calculadora Científica",
+   "veces": 6,
+   "aceptados": [
+    "Calculadora"
+   ]
+  },
+  {
+   "texto": "Carpeta plástica o de tela de 50x40 cms. aprox",
+   "veces": 6,
+   "aceptados": [
+    "Carpeta"
+   ]
+  },
+  {
+   "texto": "block de dibujo medium Nº 99 ⅛ de pliego",
+   "veces": 6,
+   "aceptados": [
+    "Block de dibujo*"
+   ]
+  },
+  {
+   "texto": "pliegos de papel Kraft",
+   "veces": 6,
+   "aceptados": [
+    "Papel*"
+   ]
+  },
+  {
+   "texto": "cuaderno universitario cuadriculado 60 hojas",
+   "veces": 6,
+   "aceptados": [
+    "Cuaderno universitario",
+    "Cuaderno universitario 7 mm",
+    "Cuaderno universitario 5 mm"
+   ]
+  },
+  {
+   "texto": "cuaderno de 40 hojas cuadriculado",
+   "veces": 6,
+   "aceptados": [
+    "Cuaderno",
+    "Cuaderno 7 mm",
+    "Cuaderno college 5 mm",
+    "Cuaderno college"
+   ]
+  },
+  {
+   "texto": "Gomas de borrar",
+   "veces": 5,
+   "aceptados": [
+    "Goma de borrar"
+   ]
+  },
+  {
+   "texto": "Sobre de cartón piedra",
+   "veces": 5,
+   "aceptados": [
+    "Carton piedra*"
+   ]
+  },
+  {
+   "texto": "Pegamento en barra grande",
+   "veces": 5,
+   "aceptados": [
+    "Adhesivo en barra*"
+   ]
+  },
+  {
+   "texto": "Block de cuadernillo",
+   "veces": 5,
+   "aceptados": [
+    "Hoja cuadernillo 7mm"
+   ]
+  },
+  {
+   "texto": "cuaderno universitario matemáticas 100 hojas",
+   "veces": 5,
+   "aceptados": [
+    "Cuaderno universitario 7 mm 100 hojas",
+    "Cuaderno universitario 100 hojas",
+    "Cuaderno universitario 7 mm"
+   ]
+  },
+  {
+   "texto": "lápiz corrector y 1 regla de 20 cms (flexible)",
+   "veces": 5,
+   "aceptados": [
+    "Corrector*",
+    "Regla 20 cm"
+   ]
+  },
+  {
+   "texto": "Diccionario de sinónimos y antónimos (se sugiere GHIO, ARMANDO)",
+   "veces": 5,
+   "aceptados": [
+    "Diccionario"
+   ]
+  },
+  {
+   "texto": "cuaderno de matemática universitario 200 hojas",
+   "veces": 5,
+   "aceptados": [
+    "Cuaderno universitario 7 mm",
+    "Cuaderno universitario",
+    "Cuaderno 200 hojas"
+   ]
+  },
+  {
+   "texto": "Lápices grafitos jumbo",
+   "veces": 4,
+   "aceptados": [
+    "Ecopaliz grafito jumbo 1205jpp",
+    "Lápiz grafito",
+    "Grafito groove triangular lyra"
+   ]
+  },
+  {
+   "texto": "Block dibujo N° 99",
+   "veces": 4,
+   "aceptados": [
+    "Block de dibujo*"
+   ]
+  },
+  {
+   "texto": "Organizador de cartón tamaño oficio",
+   "veces": 4,
+   "aceptados": [
+    "Caja revistero",
+    "Caja archivo",
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Láminas para termolaminar tamaño oficio de 175 micrones",
+   "veces": 4,
+   "aceptados": [
+    "Lamina termolaminado",
+    "Hojas termolaminar",
+    "Termolaminado",
+    "Pack 100 hojas termolaminar 75 mic"
+   ]
+  },
+  {
+   "texto": "Sacapuntas (con depósito de basura)",
+   "veces": 4,
+   "aceptados": [
+    "Sacapuntas"
+   ]
+  },
+  {
+   "texto": "Lápiz bicolor de madera rojo-azul",
+   "veces": 4,
+   "aceptados": [
+    "Lap lyra Bicolor gruesoduoaz/ro 471"
+   ]
+  },
+  {
+   "texto": "Destacador color claro",
+   "veces": 4,
+   "aceptados": [
+    "Destacador*",
+    "Destacadro Tratto tipo lapiz celeste"
+   ]
+  },
+  {
+   "texto": "Caja de lápices scripto 12 colores",
+   "veces": 4,
+   "aceptados": [
+    "Marcador*",
+    "Maracador delgado 12 colores Faber Castell",
+    "Giotto stilonovo maxi 12 col"
+   ]
+  },
+  {
+   "texto": "Cuaderno Universitario 100 hojas cuadriculadas. Transparente",
+   "veces": 4,
+   "aceptados": [
+    "Cuaderno universitario 7 mm 100 hojas",
+    "Cuaderno universitario 100 hojas",
+    "Cuaderno universitario 7 mm"
+   ]
+  },
+  {
+   "texto": "Set de geometría (regla,compás,transportador y escuadra)",
+   "veces": 4,
+   "aceptados": [
+    "Set geometria grande 30 cms 4 pcs"
+   ]
+  },
+  {
+   "texto": "Diccionario Aristos Sopena",
+   "veces": 4,
+   "aceptados": [
+    "Diccionario"
+   ]
+  },
+  {
+   "texto": "Bastidor de tela",
+   "veces": 4,
+   "aceptados": [
+    "Bastidor*"
+   ]
+  },
+  {
+   "texto": "Cuaderno Universitario 100 hojas cuadriculadas",
+   "veces": 4,
+   "aceptados": [
+    "Cuaderno universitario 7 mm 100 hojas",
+    "Cuaderno universitario 100 hojas",
+    "Cuaderno universitario 7 mm"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 80 hojas cuadriculadas",
+   "veces": 4,
+   "aceptados": [
+    "Cuaderno college 80 hojas",
+    "Cuaderno college 7 mm 80 hojas"
+   ]
+  },
+  {
+   "texto": "Set de papel kraft",
+   "veces": 4,
+   "aceptados": [
+    "Papel*"
+   ]
+  },
+  {
+   "texto": "Set de cartulinas de color",
+   "veces": 4,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Archivador",
+   "veces": 4,
+   "aceptados": [
+    "Archivador"
+   ]
+  },
+  {
+   "texto": "Destacadores de distintos colores",
+   "veces": 4,
+   "aceptados": [
+    "Destacador*"
+   ]
+  },
+  {
+   "texto": "blocks de cartulina española",
+   "veces": 4,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "caja plástica mediana para guardar materiales (capacidad 6 litros)",
+   "veces": 4,
+   "aceptados": [
+    "Caja 6 litros con manilla",
+    "Caja organizadora 6l"
+   ]
+  },
+  {
+   "texto": "plumón de pizarra negro o azul",
+   "veces": 4,
+   "aceptados": [
+    "Marcador*"
+   ]
+  },
+  {
+   "texto": "lápiz corrector",
+   "veces": 4,
+   "aceptados": [
+    "Corrector*"
+   ]
+  },
+  {
+   "texto": "regla de 20 cms (flexible)",
+   "veces": 4,
+   "aceptados": [
+    "Regla 20 cm"
+   ]
+  },
+  {
+   "texto": "Audífono con cable y entrada plug 3.5 mm",
+   "veces": 4,
+   "aceptados": [
+    "NULL",
+    "Accesorio tecnológico*"
+   ]
+  },
+  {
+   "texto": "cuaderno de matemática universitario 60 hojas",
+   "veces": 4,
+   "aceptados": [
+    "Cuaderno universitario",
+    "Cuaderno universitario 7 mm",
+    "Cuaderno universitario 5 mm"
+   ]
+  },
+  {
+   "texto": "plumón negro permanente punta redonda",
+   "veces": 4,
+   "aceptados": [
+    "Marcador*"
+   ]
+  },
+  {
+   "texto": "caja de pintura acrílica ( 12 colores)",
+   "veces": 4,
+   "aceptados": [
+    "Set de acrilicos Motarro 12 colores 6ml",
+    "Set acrilicos Artel",
+    "Set acrilico Motarro",
+    "Pintura acrilica Motarro"
+   ]
+  },
+  {
+   "texto": "Cajas de plasticina de 12 colores",
+   "veces": 3,
+   "aceptados": [
+    "Plasticina*"
+   ]
+  },
+  {
+   "texto": "Caja de témpera de 12 colores",
+   "veces": 3,
+   "aceptados": [
+    "Tempe30680ra solida 12 colores Torre",
+    "Témpera*"
+   ]
+  },
+  {
+   "texto": "Plumones de pizarra",
+   "veces": 3,
+   "aceptados": [
+    "Marcador*"
+   ]
+  },
+  {
+   "texto": "Sobre cartulina de colores",
+   "veces": 3,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Carpeta plastificada tamaño oficio con acoclip color verde",
+   "veces": 3,
+   "aceptados": [
+    "Carpeta"
+   ]
+  },
+  {
+   "texto": "Caja de lápices de cera de 12 colores",
+   "veces": 3,
+   "aceptados": [
+    "Crayones trompo ergonomicos Faber Castell"
+   ]
+  },
+  {
+   "texto": "Vaso plástico",
+   "veces": 3,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "set cartulinas españolas",
+   "veces": 3,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Set de Flash Cards (10 x 15 cm aprox)",
+   "veces": 3,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Pistola de silicona",
+   "veces": 3,
+   "aceptados": [
+    "Pistola silicona*"
+   ]
+  },
+  {
+   "texto": "lápices grafito HB 2 delgado",
+   "veces": 3,
+   "aceptados": [
+    "Lápiz grafito",
+    "Lápiz"
+   ]
+  },
+  {
+   "texto": "destacador (amarillo o verde)",
+   "veces": 3,
+   "aceptados": [
+    "Destacador*"
+   ]
+  },
+  {
+   "texto": "caja de plasticina",
+   "veces": 3,
+   "aceptados": [
+    "Plasticina*"
+   ]
+  },
+  {
+   "texto": "metalófono cromático de 25 notas",
+   "veces": 3,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Diccionario inglés/español (Sugerencia: Océano o Sopena)",
+   "veces": 3,
+   "aceptados": [
+    "Diccionario"
+   ]
+  },
+  {
+   "texto": "cuadernos de matemática universitario 100 hojas (ambos se usarán desde el inicio de año de forma paralela)",
+   "veces": 3,
+   "aceptados": [
+    "Cuaderno universitario 7 mm 100 hojas",
+    "Cuaderno universitario 100 hojas",
+    "Cuaderno universitario 7 mm"
+   ]
+  },
+  {
+   "texto": "croquera de 16 x 21 cms",
+   "veces": 3,
+   "aceptados": [
+    "Cuaderno croquis*"
+   ]
+  },
+  {
+   "texto": "compás",
+   "veces": 3,
+   "aceptados": [
+    "Compás"
+   ]
+  },
+  {
+   "texto": "Calculadora Científica (Ciencias y Matemática)",
+   "veces": 3,
+   "aceptados": [
+    "Calculadora"
+   ]
+  },
+  {
+   "texto": "mezclador de 6 pocillos",
+   "veces": 3,
+   "aceptados": [
+    "Mezclador 6 cavidades"
+   ]
+  },
+  {
+   "texto": "tijeras",
+   "veces": 3,
+   "aceptados": [
+    "Tijera*"
+   ]
+  },
+  {
+   "texto": "regla 30 cms",
+   "veces": 3,
+   "aceptados": [
+    "Regla 30 cm"
+   ]
+  },
+  {
+   "texto": "Diccionario Inglés–Español, Español- Inglés",
+   "veces": 3,
+   "aceptados": [
+    "Diccionario"
+   ]
+  },
+  {
+   "texto": "croquera tamaño universitario",
+   "veces": 3,
+   "aceptados": [
+    "Cuaderno croquis*"
+   ]
+  },
+  {
+   "texto": "mezclador 6 pocillos",
+   "veces": 3,
+   "aceptados": [
+    "Mezclador 6 cavidades"
+   ]
+  },
+  {
+   "texto": "cuaderno de 80 hojas cuadriculado",
+   "veces": 3,
+   "aceptados": [
+    "Cuaderno college 80 hojas",
+    "Cuaderno college 7 mm 80 hojas",
+    "Cuaderno 7 mm",
+    "Cuaderno"
+   ]
+  },
+  {
+   "texto": "Carpeta de color azul con acoclip tamaño oficio",
+   "veces": 2,
+   "aceptados": [
+    "Carpeta"
+   ]
+  },
+  {
+   "texto": "Cuaderno college 100 hojas",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Cajas de marcadores de 12 colores jumbo",
+   "veces": 2,
+   "aceptados": [
+    "Giotto stilonovo maxi 12 col",
+    "Marcador*",
+    "Maracador delgado 12 colores Faber Castell"
+   ]
+  },
+  {
+   "texto": "Cajas de lápices de 12 colores de madera gruesos triangulares",
+   "veces": 2,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "Sacapuntas con depósito de basura para lápices jumbo",
+   "veces": 2,
+   "aceptados": [
+    "Sacapuntas"
+   ]
+  },
+  {
+   "texto": "Pegamentos en barra grande de 36 grs",
+   "veces": 2,
+   "aceptados": [
+    "Adhesivo en barra 36 g"
+   ]
+  },
+  {
+   "texto": "Carpeta de cartulinas de colores",
+   "veces": 2,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Sobre de goma eva adhesiva con glitter",
+   "veces": 2,
+   "aceptados": [
+    "Goma eva*"
+   ]
+  },
+  {
+   "texto": "Set de stickers",
+   "veces": 2,
+   "aceptados": [
+    "Sticker*",
+    "Stickers*"
+   ]
+  },
+  {
+   "texto": "Carpeta de papel lustre",
+   "veces": 2,
+   "aceptados": [
+    "Papel 10 cm 24 hojas",
+    "Papel 24 hojas",
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Carpeta de cartulina española",
+   "veces": 2,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Cinta de papel para enmascarar (36 mm)",
+   "veces": 2,
+   "aceptados": [
+    "Cinta adhesiva 36 mm"
+   ]
+  },
+  {
+   "texto": "Cinta adhesiva transparente (36 mm)",
+   "veces": 2,
+   "aceptados": [
+    "Cinta adhesiva 36 mm"
+   ]
+  },
+  {
+   "texto": "Cintas doble faz",
+   "veces": 2,
+   "aceptados": [
+    "Cinta adhesiva*"
+   ]
+  },
+  {
+   "texto": "Bolsas de lentejuelas",
+   "veces": 2,
+   "aceptados": [
+    "Lentejuela nilsa",
+    "Figuras de lentejuelas"
+   ]
+  },
+  {
+   "texto": "Bolsa de barras de silicona de 10 unidades (uso exclusivo de adultos)",
+   "veces": 2,
+   "aceptados": [
+    "Pack 10 barras de silicona 7mm Rhein"
+   ]
+  },
+  {
+   "texto": "Libro para colorear de 100 hojas",
+   "veces": 2,
+   "aceptados": [
+    "Libro*",
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Caja organizadora de 6 litros transparente con tapa con mango ergonómico",
+   "veces": 2,
+   "aceptados": [
+    "Caja organizadora 6l",
+    "Caja 6 litros con manilla"
+   ]
+  },
+  {
+   "texto": "Láminas para termolaminar tamaño oficio (sin marcar con ningún adhesivo o stickers)",
+   "veces": 2,
+   "aceptados": [
+    "Lamina termolaminado",
+    "Hojas termolaminar",
+    "Termolaminado",
+    "Pack 100 hojas termolaminar 75 mic"
+   ]
+  },
+  {
+   "texto": "Sacapuntas con depósito para la basura",
+   "veces": 2,
+   "aceptados": [
+    "Sacapuntas"
+   ]
+  },
+  {
+   "texto": "Caja de lápices de 12 colores triangulares",
+   "veces": 2,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "Estuche con espacio suficiente para todos los materiales que se mencionan",
+   "veces": 2,
+   "aceptados": [
+    "Estuche"
+   ]
+  },
+  {
+   "texto": "Bolsa de pompones de colores",
+   "veces": 2,
+   "aceptados": [
+    "Pompom*",
+    "Pompon*",
+    "Pompones*"
+   ]
+  },
+  {
+   "texto": "Sobre de cartulina española",
+   "veces": 2,
+   "aceptados": [
+    "Cartulina*"
+   ]
+  },
+  {
+   "texto": "Sobres papel lustre pequeño",
+   "veces": 2,
+   "aceptados": [
+    "Papel 10 cm 24 hojas",
+    "Papel 24 hojas",
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Plumón negro permanente punta fina",
+   "veces": 2,
+   "aceptados": [
+    "Marcador*"
+   ]
+  },
+  {
+   "texto": "Sobre de lentejuelas (color a elección)",
+   "veces": 2,
+   "aceptados": [
+    "Lentejuela nilsa",
+    "Figuras de lentejuelas"
+   ]
+  },
+  {
+   "texto": "Adhesivo escolar multimaterial 260gr",
+   "veces": 2,
+   "aceptados": [
+    "Pegamento líquido*"
+   ]
+  },
+  {
+   "texto": "Set de lápices de colores de madera de 12 colores",
+   "veces": 2,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 100 hojas cuadriculado, con forro color verde",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 100 hojas cuadriculado, con forro color morado",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 100 hojas cuadriculado, con forro color amarillo",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Cuaderno Universitario 100 hojas croquis, con forro transparente",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno croquis 100 hojas",
+    "Cuaderno croquis 32 cm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Croquera de dibujo tamaño carta",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno croquis*"
+   ]
+  },
+  {
+   "texto": "Pizarra blanca de 20x30 cm. (respetar medidas)",
+   "veces": 2,
+   "aceptados": [
+    "Pizzarra acrilica 21,7x28cm Torre",
+    "Pizarra*"
+   ]
+  },
+  {
+   "texto": "Caja de lápices grafito de 6 unidades",
+   "veces": 2,
+   "aceptados": [
+    "Lápiz grafito",
+    "Set de lapices grafito graduados Torre"
+   ]
+  },
+  {
+   "texto": "Pegamento multifix mediano",
+   "veces": 2,
+   "aceptados": [
+    "Pegamento líquido*"
+   ]
+  },
+  {
+   "texto": "Sobre de papel lustre pequeño",
+   "veces": 2,
+   "aceptados": [
+    "Papel 10 cm 24 hojas",
+    "Papel 24 hojas",
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Plumón permanente punta fina, color negro (estilo Sharpie)",
+   "veces": 2,
+   "aceptados": [
+    "Marcador*"
+   ]
+  },
+  {
+   "texto": "Caja de témpera, 12 colores",
+   "veces": 2,
+   "aceptados": [
+    "Tempe30680ra solida 12 colores Torre",
+    "Témpera*"
+   ]
+  },
+  {
+   "texto": "Cinta adhesiva de papel, ancha (masking tape)",
+   "veces": 2,
+   "aceptados": [
+    "Cinta adhesiva*"
+   ]
+  },
+  {
+   "texto": "Bolsas ziploc, con cierre (medida 20 x 25 cm. Aproximadamente)",
+   "veces": 2,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Individual o cubre mesa",
+   "veces": 2,
+   "aceptados": [
+    "Individual",
+    "Cubre mesa 40 x60"
+   ]
+  },
+  {
+   "texto": "Paquete de toallitas húmedas",
+   "veces": 2,
+   "aceptados": [
+    "NULL"
+   ]
+  },
+  {
+   "texto": "Caja de 12 lápices de colores",
+   "veces": 2,
+   "aceptados": [
+    "Lápices de colores",
+    "Colors 3.0 Giotto"
+   ]
+  },
+  {
+   "texto": "Set de post-it pequeño rectangular",
+   "veces": 2,
+   "aceptados": [
+    "Notas adhesivas*",
+    "Pack notas adhesivas 76 x 76 mm 100 hjs 5 colores neon"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 100 hojas cuadriculadas, con forro color rojo",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  },
+  {
+   "texto": "Cuaderno College 100 hojas cuadriculadas, con forro transparente (dictados)",
+   "veces": 2,
+   "aceptados": [
+    "Cuaderno college 7 mm 100 hojas"
+   ]
+  }
+ ]
+}

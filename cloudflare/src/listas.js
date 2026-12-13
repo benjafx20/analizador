@@ -1,6 +1,8 @@
 // Lógica de listas, productos, boleta y tickets del analizador (port del Django vigente: listas/*.py y ordenes/servicios.py).
 // Todas las funciones reciben env (con env.DB de D1) y lanzan HttpError con el estado HTTP que corresponde.
-import { ajustarEmparejamiento, analizarLinea, emparejar, normalizar, reparar, similitud } from './texto.js';
+import { ajustarEmparejamiento, analizarLinea, normalizar, reparar, similitud } from './texto.js';
+import { emparejarLinea, MAX_CANDIDATOS } from './buscador.js';
+import { elegirArticulos, eleccionActiva } from './elector.js';
 import { consultarStockPos, StockPosError } from './stock.js';
 import { CATEGORIA_LISTAS_ESCOLARES, LISTAS_ESCOLARES } from './listas_semilla.js';
 
@@ -68,16 +70,33 @@ export async function crearLista(env, vendedorId, textos, origen, metadatos = va
   const sinonimos = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 1').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
   const sugerido = new Map();   // el producto más barato de cada artículo
   for (const r of (await env.DB.prepare('SELECT articulo_id, id FROM producto ORDER BY articulo_id, precio, id').all()).results ?? []) if (!sugerido.has(r.articulo_id)) sugerido.set(r.articulo_id, r.id);
+  const pendientes = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 0 ORDER BY id DESC').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
   const nombresArticulo = new Map(articulos);
   const lineas = [];
+  const consultas = [];   // líneas que decide Gemini (las que no salieron de un sinónimo aprobado)
   for (const texto of textos) {
     const analizada = analizarLinea(texto);
     if (!analizada) continue;
     const [cantidad, descripcion] = analizada;
-    const emparejado = emparejar(descripcion, articulos, sinonimos);
-    const [articuloId, estado, confianza] = ajustarEmparejamiento(descripcion, nombresArticulo.get(emparejado[0]), emparejado);
-    lineas.push({ texto: String(texto).trim().slice(0, 200), cantidad, articuloId, productoId: articuloId ? sugerido.get(articuloId) ?? null : null, estado, confianza });
+    const e = emparejarLinea(descripcion, articulos, sinonimos);
+    const linea = { texto: String(texto).trim().slice(0, 200), cantidad, articuloId: e.articuloId, estado: e.estado, confianza: e.confianza };
+    lineas.push(linea);
+    if (e.confianza < 1) {
+      // Una corrección anterior del vendedor (sinónimo aún sin aprobar) va primero entre los candidatos.
+      const pista = pendientes.get(normalizar(descripcion));
+      const ids = [...new Set([...(pista && nombresArticulo.has(pista) ? [pista] : []), ...e.candidatos.map(([id]) => id)])].slice(0, MAX_CANDIDATOS);
+      consultas.push({ linea, texto: descripcion, candidatos: ids.map((id) => [id, reparar(nombresArticulo.get(id))]) });
+    }
   }
+  if (consultas.length && eleccionActiva(env)) {
+    try {
+      const elegidos = await elegirArticulos(env, consultas);
+      elegidos.forEach((elegido, i) => { if (elegido) Object.assign(consultas[i].linea, elegido); });
+    } catch (error) {
+      console.warn('Elección con Gemini no disponible; se usa el emparejamiento por texto:', error?.message);
+    }
+  }
+  for (const l of lineas) l.productoId = l.articuloId ? sugerido.get(l.articuloId) ?? null : null;
   if (!lineas.length) throw new HttpError(422, 'No se reconocieron líneas en la lista.');
   if (lineas.length > MAX_LINEAS_LISTA) throw new HttpError(422, 'Datos inválidos');
   let colegioId = null, cursoId = null;
