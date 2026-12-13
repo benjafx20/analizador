@@ -5,6 +5,7 @@
 export const EQUIVALENCIAS = [
   [/\bplumon(e)?\b/g, 'marcador'],
   [/\b(lapiz )?scripto\b/g, 'marcador'],
+  [/\brayon\b/g, 'marcador'],
   [/\blapiz corrector\b/g, 'corrector'],
   [/^goma$/g, 'goma de borrar'],
   [/\bplumon(e)? de pizarra\b/g, 'marcador pizarra'],
