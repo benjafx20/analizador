@@ -112,6 +112,12 @@ table { width:100%; border-collapse:collapse; font-size:15px; } th, td { text-al
 .cant { display:inline-flex; align-items:center; gap:6px; } .cant button { width:44px; height:44px; border-radius:10px; border:2px solid var(--azul); background:#fff; color:var(--azul); font-size:22px; font-weight:700; cursor:pointer; } .cant strong { min-width:26px; text-align:center; font-size:20px; }
 
 /* ===== Revisión, buscador y boleta ===== */
+/* Buscador de productos: la capa sigue a la parte visible de la pantalla (ver Buscador en app.js); con el teclado
+   abierto la hoja ocupa todo ese alto y el campo de búsqueda queda fijo arriba, con los resultados debajo. */
+.modal.modal-buscador { bottom:auto; height:100%; height:100dvh; }
+.modal.modal-buscador.con-teclado { align-items:stretch; }
+.modal.modal-buscador.con-teclado .modal-in { max-height:none; height:100%; border-radius:0; }
+.modal-buscador .buscar-fijo { position:sticky; top:-16px; z-index:1; background:#fff; margin:-16px -16px 8px; padding:16px 16px 8px; }
 .fila { padding:14px; } .fila-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; } .leido { color:var(--suave); font-size:14px; font-style:italic; }
 .prod-sel strong { display:block; font-size:17px; } .prod-sel small { color:var(--suave); }
 .fila-num { display:flex; gap:10px; align-items:flex-end; justify-content:space-between; margin:10px 0 6px; flex-wrap:wrap; }
@@ -218,3 +224,4 @@ body.camara-activa { overflow:hidden; }
 .miniatura img { width:100%; height:100%; object-fit:cover; display:block; }
 .miniatura figcaption { position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,.65); color:#fff; font-size:12px; font-weight:700; border-radius:6px; padding:1px 6px; }
 .miniatura-x { position:absolute; top:2px; right:2px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(189,53,71,.95); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
+@media (max-width:600px) { .modal-buscador .buscar-fijo { top:-12px; margin:-12px -12px 8px; padding:12px 12px 8px; } }

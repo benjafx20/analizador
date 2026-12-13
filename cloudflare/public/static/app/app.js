@@ -379,10 +379,27 @@ function Buscador({ titulo, onElegir, onCerrar }) {
   const [escaneando, setEscaneando] = useState(false);
   const codigoLimpio = q.replace(/\s/g, '');
   const esCodigo = /^\d{6,}$/.test(codigoLimpio);
+  const capa = useRef(null);
   useEffect(() => {
     const overflowAnterior = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = overflowAnterior; };
+  }, []);
+  // En el celular el teclado tapa la mitad de abajo de la pantalla: la ventana se ajusta a la parte visible
+  // (visualViewport) para que el buscador y sus resultados queden siempre sobre el teclado.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || !capa.current) return undefined;
+    const ajustar = () => {
+      if (!capa.current) return;
+      capa.current.style.top = `${vv.offsetTop}px`;
+      capa.current.style.height = `${vv.height}px`;
+      capa.current.classList.toggle('con-teclado', vv.height < window.innerHeight * 0.85);
+    };
+    ajustar();
+    vv.addEventListener('resize', ajustar);
+    vv.addEventListener('scroll', ajustar);
+    return () => { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); };
   }, []);
   useEffect(() => {
     if (q.trim().length < 2) { setRes(null); return undefined; }
@@ -394,11 +411,13 @@ function Buscador({ titulo, onElegir, onCerrar }) {
     }, 300);
     return () => clearTimeout(t);
   }, [q]);
-  return html`<div className="modal"><div className="modal-in">
+  return html`<div className="modal modal-buscador" ref=${capa}><div className="modal-in">
+    <div className="buscar-fijo">
     <div className="modal-cab"><strong>${titulo}</strong><button className="link" onClick=${onCerrar}>Cerrar ✕</button></div>
     <div className="buscar-fila">
       <input autoFocus placeholder="Ej.: lápiz azul, o escriba el código de barras" value=${q} onInput=${(e) => setQ(e.target.value)} />
       <button className="btn sec cam" onClick=${() => setEscaneando(true)}>📷 Código</button>
+    </div>
     </div>
     ${escaneando && html`<${ScannerCodigo} onCodigo=${(c) => { setEscaneando(false); setQ(c); }} onCerrar=${() => setEscaneando(false)} />`}
     ${cargando && html`<p className="sub">Buscando…</p>`}

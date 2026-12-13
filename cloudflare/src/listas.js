@@ -1,7 +1,8 @@
 // Lógica de listas, productos, boleta y tickets del analizador (port del Django vigente: listas/*.py y ordenes/servicios.py).
 // Todas las funciones reciben env (con env.DB de D1) y lanzan HttpError con el estado HTTP que corresponde.
-import { ajustarEmparejamiento, analizarLinea, normalizar, reparar, similitud } from './texto.js';
+import { ajustarEmparejamiento, analizarLinea, normalizar, ratio, reparar, similitud } from './texto.js';
 import { emparejarLinea, MAX_CANDIDATOS } from './buscador.js';
+import { traducir } from './vocabulario.js';
 import { elegirArticulos, eleccionActiva } from './elector.js';
 import { consultarStockPos, StockPosError } from './stock.js';
 import { CATEGORIA_LISTAS_ESCOLARES, LISTAS_ESCOLARES } from './listas_semilla.js';
@@ -181,14 +182,50 @@ export async function buscarProductos(env, q, limite = 30) {
     return sincronizarStockPos(env, filas.map((p) => productoDict(p, asociados)));
   }
   const productos = (await env.DB.prepare(`${PRODUCTO_SQL} ORDER BY p.id`).all()).results ?? [];
-  const palabras = normalizar(reparar(q)).split(' ').filter(Boolean);
-  const coinciden = [];
-  for (const p of productos) {
-    const toks = normalizar(reparar(p.nombre)).split(' ').filter(Boolean);
-    if (palabras.length && palabras.every((w) => toks.some((t) => t.includes(w)))) coinciden.push([-palabras.filter((w) => toks.includes(w)).length, p.precio, p]);
+  const elegidos = filtrarPorPalabras(q, productos.map((p) => [p, reparar(p.nombre)])).slice(0, limite);
+  return sincronizarStockPos(env, elegidos.map((p) => productoDict(p, asociados)));
+}
+
+const RELLENO_BUSQUEDA = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'para', 'y', 'o', 'en', 'un', 'una', 'por', 'tipo']);
+
+/** Cada palabra buscada debe estar en el nombre: igual, como comienzo de una palabra («cuad» → cuaderno) o con un
+ *  error de escritura («grafitoo»). También se prueba la búsqueda traducida al vocabulario del catálogo
+ *  («plumón» → marcador). Si nada calza se devuelve vacío: antes se mostraban productos sin relación. */
+export function filtrarPorPalabras(q, items) {
+  const sinRelleno = (texto) => { const t = texto.split(' ').filter(Boolean); const u = t.filter((w) => !RELLENO_BUSQUEDA.has(w)); return u.length ? u : t; };
+  const base = normalizar(reparar(q));
+  const original = sinRelleno(base);
+  const traducida = sinRelleno(normalizar(traducir(base)));
+  const variantes = traducida.join(' ') === original.join(' ') ? [original] : [original, traducida];
+  const puntajePalabra = (w, toks) => {
+    let mejor = 0;
+    for (const t of toks) {
+      if (t === w) return 3;
+      if (w.length >= 2 && t.startsWith(w)) mejor = Math.max(mejor, 2);
+      else if (w.length >= 4 && t.length >= 4 && ratio(w, t) >= 0.8) mejor = Math.max(mejor, 1);
+    }
+    return mejor;
+  };
+  const completos = [];
+  const parciales = [];   // calzan la primera palabra (el tipo de producto) y al menos la mitad del resto
+  for (const [item, nombre] of items) {
+    const toks = normalizar(nombre).split(' ').filter(Boolean);
+    let mejor = -1, mejorParcial = -1;
+    for (const palabras of variantes) {
+      if (!palabras.length) continue;
+      const puntajes = palabras.map((w) => puntajePalabra(w, toks));
+      let total = puntajes.reduce((a, b) => a + b, 0);
+      if (puntajePalabra(palabras[0], toks.slice(0, 1))) total += 2;   // el nombre empieza por el tipo buscado
+      const calzan = puntajes.filter(Boolean).length;
+      if (calzan === palabras.length) mejor = Math.max(mejor, total);
+      else if (puntajes[0] && calzan >= Math.ceil(palabras.length / 2)) mejorParcial = Math.max(mejorParcial, total);
+    }
+    if (mejor > 0) completos.push([mejor, item.precio ?? 0, item]);
+    else if (mejorParcial > 0) parciales.push([mejorParcial, item.precio ?? 0, item]);
   }
-  if (coinciden.length) return sincronizarStockPos(env, coinciden.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limite).map(([, , p]) => productoDict(p, asociados)));
-  return sincronizarStockPos(env, productos.map((p) => [similitud(q, reparar(p.nombre)), p]).sort((a, b) => b[0] - a[0]).slice(0, limite).filter(([s]) => s >= 0.45).map(([, p]) => productoDict(p, asociados)));
+  const ordenar = (lista) => lista.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(([, , item]) => item);
+  // Si ningún producto tiene todas las palabras («cuaderno college matemática»), se muestran los más cercanos.
+  return completos.length ? ordenar(completos) : ordenar(parciales);
 }
 
 export async function buscarArticulos(env, q, limite = 5, minimo = 0.4) {

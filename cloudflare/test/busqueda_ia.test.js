@@ -161,3 +161,16 @@ test('crear lista: una corrección previa del vendedor (sinónimo pendiente) va 
 test('candidatos: devuelve como máximo el límite pedido', () => {
   assert.equal(candidatos('cuaderno', ARTICULOS, 5).length, 5);
 });
+
+test('buscador manual: sinónimos, abreviaturas, errores de escritura y sin resultados sin relación', async () => {
+  const { filtrarPorPalabras } = await import('../src/listas.js');
+  const productos = [...fs.readFileSync(SEED, 'utf8').matchAll(/VALUES \('P\d+', '([^']*)', .*?, (\d+), \d+, /g)].map((m) => ({ nombre: m[1], precio: Number(m[2]) }));
+  const buscar = (q) => filtrarPorPalabras(q, productos.map((p) => [p, p.nombre])).map((p) => p.nombre);
+  assert.ok(buscar('rayones').slice(0, 5).every((n) => n.startsWith('MARCADOR')), 'rayones = marcadores, no lápices ni gomas');
+  assert.ok(buscar('plumon negro').slice(0, 5).every((n) => /MARCADOR|PLUMON/.test(n) && n.includes('NEGRO')));
+  assert.ok(buscar('pegamento barra')[0].startsWith('ADHESIVO EN BARRA'));
+  assert.ok(buscar('gomaa')[0].startsWith('GOMA'), 'error de escritura');
+  assert.ok(buscar('cuad univ')[0].startsWith('CUAD'), 'abreviatura');
+  assert.ok(buscar('cuaderno college matematica')[0].startsWith('CUADERNO COLLEGE'), 'sin coincidencia completa muestra los más cercanos');
+  assert.deepEqual(buscar('xyzabc'), [], 'nada parecido: lista vacía en vez de productos al azar');
+});
