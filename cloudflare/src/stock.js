@@ -84,7 +84,9 @@ export async function consultarStockPos(env, productos) {
     };
   });
   const indexes = enriched.flatMap((product, index) => product._posSku || product._posBarcode ? [index] : []);
-  const fetcher = env.POS?.fetch ? env.POS.fetch.bind(env.POS) : fetch;
+  // Con POS_EXTERNO = "1" se llama al POS por su URL publica (POS de otro equipo, fuera de Cloudflare)
+  const usarBinding = env.POS?.fetch && String(env.POS_EXTERNO ?? "") !== "1";
+  const fetcher = usarBinding ? env.POS.fetch.bind(env.POS) : fetch;
 
   // Los lotes se consultan en paralelo: una lista de 55 productos hace 3 llamadas al POS a la vez, no una tras otra.
   const lotes = [];
