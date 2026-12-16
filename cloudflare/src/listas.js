@@ -1,7 +1,7 @@
 // Lógica de listas, productos, boleta y tickets del analizador (port del Django vigente: listas/*.py y ordenes/servicios.py).
 // Todas las funciones reciben env (con env.DB de D1) y lanzan HttpError con el estado HTTP que corresponde.
 import { ajustarEmparejamiento, analizarLinea, normalizar, ratio, reparar, similitud } from './texto.js';
-import { emparejarLinea, MAX_CANDIDATOS } from './buscador.js';
+import { elegirProducto, emparejarLinea, MAX_CANDIDATOS } from './buscador.js';
 import { traducir } from './vocabulario.js';
 import { elegirArticulos, eleccionActiva } from './elector.js';
 import { consultarStockPos, StockPosError } from './stock.js';
@@ -69,8 +69,12 @@ async function obtenerOCrear(env, tabla, columnas, valores) {
 export async function crearLista(env, vendedorId, textos, origen, metadatos = validarMetadatos({})) {
   const articulos = ((await env.DB.prepare('SELECT id, nombre FROM articulo ORDER BY id').all()).results ?? []).map((r) => [r.id, r.nombre]);
   const sinonimos = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 1').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
-  const sugerido = new Map();   // el producto más barato de cada artículo
-  for (const r of (await env.DB.prepare('SELECT articulo_id, id FROM producto ORDER BY articulo_id, precio, id').all()).results ?? []) if (!sugerido.has(r.articulo_id)) sugerido.set(r.articulo_id, r.id);
+  // productos de cada articulo, del mas barato al mas caro: se elige el que mejor calza con la linea (elegirProducto)
+  const productosDe = new Map();
+  for (const r of (await env.DB.prepare('SELECT articulo_id, id, nombre FROM producto ORDER BY articulo_id, precio, id').all()).results ?? []) {
+    if (!productosDe.has(r.articulo_id)) productosDe.set(r.articulo_id, []);
+    productosDe.get(r.articulo_id).push([r.id, r.nombre]);
+  }
   const pendientes = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 0 ORDER BY id DESC').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
   const nombresArticulo = new Map(articulos);
   const lineas = [];
@@ -80,7 +84,7 @@ export async function crearLista(env, vendedorId, textos, origen, metadatos = va
     if (!analizada) continue;
     const [cantidad, descripcion] = analizada;
     const e = emparejarLinea(descripcion, articulos, sinonimos);
-    const linea = { texto: String(texto).trim().slice(0, 200), cantidad, articuloId: e.articuloId, estado: e.estado, confianza: e.confianza };
+    const linea = { texto: String(texto).trim().slice(0, 200), descripcion, cantidad, articuloId: e.articuloId, estado: e.estado, confianza: e.confianza };
     lineas.push(linea);
     if (e.confianza < 1) {
       // Una corrección anterior del vendedor (sinónimo aún sin aprobar) va primero entre los candidatos.
@@ -97,7 +101,7 @@ export async function crearLista(env, vendedorId, textos, origen, metadatos = va
       console.warn('Elección con Gemini no disponible; se usa el emparejamiento por texto:', error?.message);
     }
   }
-  for (const l of lineas) l.productoId = l.articuloId ? sugerido.get(l.articuloId) ?? null : null;
+  for (const l of lineas) l.productoId = l.articuloId ? elegirProducto(l.descripcion, productosDe.get(l.articuloId), nombresArticulo.get(l.articuloId)) : null;
   if (!lineas.length) throw new HttpError(422, 'No se reconocieron líneas en la lista.');
   if (lineas.length > MAX_LINEAS_LISTA) throw new HttpError(422, 'Datos inválidos');
   let colegioId = null, cursoId = null;

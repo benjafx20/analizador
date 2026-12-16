@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { crearD1 } from './helpers/d1.js';
-import { candidatos, emparejarLinea, nucleoLinea } from '../src/buscador.js';
+import { candidatos, elegirProducto, emparejarLinea, nucleoLinea } from '../src/buscador.js';
 import { traducir } from '../src/vocabulario.js';
 import { normalizar, emparejar, ajustarEmparejamiento } from '../src/texto.js';
 import { elegirArticulos, eleccionActiva, PROMPT_ELECCION } from '../src/elector.js';
@@ -173,4 +173,29 @@ test('buscador manual: sinónimos, abreviaturas, errores de escritura y sin resu
   assert.ok(buscar('cuad univ')[0].startsWith('CUAD'), 'abreviatura');
   assert.ok(buscar('cuaderno college matematica')[0].startsWith('CUADERNO COLLEGE'), 'sin coincidencia completa muestra los más cercanos');
   assert.deepEqual(buscar('xyzabc'), [], 'nada parecido: lista vacía en vez de productos al azar');
+});
+
+test('candidatos: los articulos del tipo pedido siempre llegan a Gemini', () => {
+  const nombres = (texto) => candidatos(texto, ARTICULOS).map(([id]) => NOMBRE.get(id));
+  assert.ok(nombres('Set de acuarelas').includes('Acuarela 12 col 30 mm Giotto'), 'set de acuarelas debe ofrecer la acuarela');
+  const nombre = (texto) => NOMBRE.get(emparejarLinea(texto, ARTICULOS).articuloId) ?? null;
+  assert.notEqual(nombre('Set de acuarelas'), 'Resma de papel');
+  assert.equal(nombre('1 universitario cuadriculado'), 'Cuaderno universitario');
+});
+
+test('producto sugerido: se elige el que calza con la linea y, si nada distingue, el mas barato', () => {
+  const diccionarios = [[1, 'DICCIONARIO ESPAOL MINI SOPENA'], [2, 'DICCIONARIO INGLES ESPAOL MINI SOPENA'], [3, 'DICCIONARIO ARISTOS SOPENA']];
+  assert.equal(elegirProducto('Diccionario inglés-español', diccionarios, 'Diccionario'), 2);
+  assert.equal(elegirProducto('Diccionario español', diccionarios, 'Diccionario'), 1);
+  assert.equal(elegirProducto('Diccionario', diccionarios, 'Diccionario'), 1);
+  const lapices = [[10, 'LAPIZ PASTA MURANO AZUL'], [11, 'LAPIZ PASTA MURANO NEGRO'], [12, 'LAPIZ PASTA BIC ROJO']];
+  assert.equal(elegirProducto('lápiz pasta rojo', lapices, 'Lápiz pasta'), 12);
+  assert.equal(elegirProducto('lápiz pasta', lapices, 'Lápiz pasta'), 10);
+  assert.equal(elegirProducto('algo', [], 'X'), null);
+});
+
+test('lectura: el prompt pide separar el contenido de un estuche y completar «universitario»', async () => {
+  const { PROMPT } = await import('../src/lector.js');
+  assert.match(PROMPT, /estuche/);
+  assert.match(PROMPT, /cuaderno universitario/);
 });
