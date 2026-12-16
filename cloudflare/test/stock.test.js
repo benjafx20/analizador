@@ -59,3 +59,37 @@ test("no oculta fallos de configuración o autenticación del POS", async () => 
     /POS respondió HTTP 401/,
   );
 });
+
+test("con POS_EXTERNO = 1 llama a la url publica y no al binding", async () => {
+  const llamadas = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones) => {
+    llamadas.push({ url: String(url), auth: opciones.headers.Authorization });
+    return new Response(JSON.stringify({ results: [{ index: 0, found: true, stock: 7, active: true }] }));
+  };
+  try {
+    const env = {
+      POS_API_URL: "https://pos-django.example",
+      POS_INTEGRATION_TOKEN: "token-compartido",
+      POS_EXTERNO: "1",
+      POS: { fetch: async () => { throw new Error("no debia usar el binding"); } },
+    };
+    const [producto] = await consultarStockPos(env, [{ sku: "A" }]);
+    assert.equal(producto.stock, 7);
+    assert.deepEqual(llamadas, [{ url: "https://pos-django.example/api/integracion/stock", auth: "Bearer token-compartido" }]);
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+});
+
+test("con POS_EXTERNO = 0 sigue usando el binding del POS de Cloudflare", async () => {
+  let usoBinding = false;
+  const env = {
+    POS_API_URL: "https://punto-aparte-pos.example",
+    POS_INTEGRATION_TOKEN: "token-compartido",
+    POS_EXTERNO: "0",
+    POS: { fetch: async () => { usoBinding = true; return new Response(JSON.stringify({ results: [{ index: 0, found: false, reason: "not_found" }] })); } },
+  };
+  await consultarStockPos(env, [{ sku: "A" }]);
+  assert.equal(usoBinding, true);
+});

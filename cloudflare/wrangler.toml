@@ -23,4 +23,8 @@ GEMINI_MODEL = "gemini-2.5-flash"
 ELECCION_IA = "1"
 # Tope de razonamiento de Gemini al elegir (tokens): equilibra precisión y espera.
 GEMINI_ELECCION_THINKING = "1024"
-POS_API_URL = "https://punto-aparte-pos.yoposisi277.workers.dev"
+POS_API_URL = "https://libreria-punto-aparte.onrender.com"
+# "0" = POS de Cloudflare (por el binding POS). "1" = POS externo por su URL publica.
+# Para usar el POS Django del otro equipo: poner su URL https en POS_API_URL, POS_EXTERNO = "1" y desplegar.
+# Para volver: POS_API_URL = "https://punto-aparte-pos.yoposisi277.workers.dev", POS_EXTERNO = "0" y desplegar.
+POS_EXTERNO = "1"
