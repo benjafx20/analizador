@@ -36,6 +36,10 @@ export const EQUIVALENCIAS = [
   [/\b(mantel individual|cubre ?mesa)\b/g, 'individual'],
   [/\bpince\b/g, 'pincel'],
   [/\bcalculadora (cientifica|grafica|basica)\b/g, 'calculadora'],
+  // «1 universitario» o «1 college» sin decir cuaderno
+  [/(?<!cuaderno )\b(universitario|college)\b/g, 'cuaderno $1'],
+  [/\bcuadro grande\b/g, '7 mm'],
+  [/\bcuadro chico\b/g, '5 mm'],
 ];
 
 /** Texto normalizado con los términos del colegio cambiados por los del catálogo (vuelve a pasar por normalizar

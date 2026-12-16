@@ -12,7 +12,11 @@ export const PROMPT = 'Los archivos adjuntos muestran una lista de útiles escol
   + 'Combina los ítems de todos los archivos y no repitas ítems que aparezcan en más de un archivo. '
   + 'Copia cada ítem completo como está escrito, con tamaño, medidas, número de hojas, colores y marca, porque sirven '
   + 'para elegir el producto. Si una línea pide dos productos distintos (ejemplo: "1 lápiz corrector y 1 regla de 20 cm"), '
-  + 'sepáralos en dos ítems. Quita solo indicaciones que no describen el producto (asignatura, "marcado con nombre", '
+  + 'sepáralos en dos ítems. Si una línea pide un estuche, bolsa o caja con productos dentro (ejemplo: "estuche que '
+  + 'contenga lápiz pasta azul, lápiz pasta rojo, goma y tijera"), devuelve el estuche como un ítem y cada producto de '
+  + 'adentro como un ítem aparte, con cantidad 1 si no dice otra ("1 estuche", "1 lápiz pasta azul", "1 lápiz pasta rojo", '
+  + '"1 goma", "1 tijera"). Si un ítem no nombra el producto pero se entiende, complétalo: "1 universitario" es '
+  + '"1 cuaderno universitario" y "1 college" es "1 cuaderno college". Quita solo indicaciones que no describen el producto (asignatura, "marcado con nombre", '
   + '"forrado", "para uso en clases"). '
   + 'No incluyas nombres de personas, colegios, fechas ni títulos: solo los ítems.';
 

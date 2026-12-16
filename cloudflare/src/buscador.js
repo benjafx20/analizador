@@ -65,17 +65,47 @@ export function candidatos(descripcion, articulos, limite = MAX_CANDIDATOS) {
   const tTraducida = tokens(traducida);
   const nucleo = nucleoLinea(traducida);
   const numeros = [...tOriginal].filter(esNumero);
+  // palabras con contenido de la linea (sin envases): sirven para premiar articulos que las tienen
+  const contenido = [...tTraducida].filter((t) => !relleno(t) && !CONTENEDORES.has(t));
   const puntuados = [];
   for (const a of catalogoNormalizado(articulos)) {
     const s = Math.max(similitudNormalizada(original, tOriginal, a.n, a.t), traducida === original ? 0 : similitudNormalizada(traducida, tTraducida, a.n, a.t));
     let orden = s;
-    if (nucleo && a.t.has(nucleo)) orden += 0.08;                 // el tipo de producto coincide
+    const conNucleo = Boolean(nucleo) && a.t.has(nucleo);
+    if (conNucleo) orden += 0.08;                                 // el tipo de producto coincide
     orden += 0.02 * numeros.filter((n) => a.t.has(n)).length;     // misma medida u hojas
     if (numeros.length && !a.conNumero) orden -= 0.03;            // la línea pide medida y el artículo es genérico
-    puntuados.push({ id: a.id, nombre: a.nombre, s, orden, n: a.t.size });
+    if (contenido.length) orden += 0.1 * contenido.filter((t) => a.t.has(t)).length / contenido.length;
+    puntuados.push({ id: a.id, nombre: a.nombre, s, orden, n: a.t.size, conNucleo });
   }
   puntuados.sort((a, b) => b.orden - a.orden || b.n - a.n);
-  return puntuados.slice(0, limite).map(({ id, nombre, s }) => [id, nombre, s]);
+  const elegidos = puntuados.slice(0, limite);
+  // Los articulos del mismo tipo de producto siempre van entre los candidatos, aunque su nombre sea largo
+  // («set de acuarelas» debe poder elegir «Acuarela 12 col 30 mm Giotto»).
+  const faltan = puntuados.slice(limite).filter((p) => p.conNucleo).slice(0, MAX_DEL_TIPO);
+  if (faltan.length) elegidos.splice(limite - faltan.length, faltan.length, ...faltan);
+  return elegidos.map(({ id, nombre, s }) => [id, nombre, s]);
+}
+
+const MAX_DEL_TIPO = 5;
+
+/** Producto de un articulo que mejor calza con la linea (color, idioma, hojas, marca).
+ *  productos: [[id, nombre], ...] ordenados del mas barato al mas caro. Si ninguno se distingue, el mas barato. */
+export function elegirProducto(descripcion, productos, articulo = '') {
+  if (!productos?.length) return null;
+  if (productos.length === 1) return productos[0][0];
+  const delArticulo = tokens(normalizar(reparar(articulo)));
+  const palabras = [...tokens(normalizar(traducir(normalizar(descripcion))))].filter((t) => (!relleno(t) || esNumero(t)) && !delArticulo.has(t));
+  const nombres = productos.map(([, nombre]) => tokens(normalizar(reparar(nombre))));
+  // las palabras del articulo o que tienen todos los productos no ayudan a elegir
+  const utiles = palabras.filter((p) => !nombres.every((t) => t.has(p)));
+  if (!utiles.length) return productos[0][0];
+  let mejor = 0, mejorPuntaje = 0;
+  nombres.forEach((t, i) => {
+    const puntaje = utiles.filter((p) => t.has(p)).length;
+    if (puntaje > mejorPuntaje) { mejor = i; mejorPuntaje = puntaje; }
+  });
+  return productos[mejor][0];
 }
 
 /** Emparejamiento sin IA (respaldo y punto de partida). Devuelve { articuloId, estado, confianza, candidatos }. */

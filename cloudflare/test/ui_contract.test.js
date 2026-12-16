@@ -85,3 +85,10 @@ test('todas las rutas /api/ que usa la interfaz existen en el Worker (la interfa
     assert.ok(resultados.some((detalle) => detalle !== 'No encontrado'), `la interfaz usa ${ruta} pero el Worker no la tiene`);
   }
 });
+
+test('buscador de productos: una respuesta vieja no tapa la busqueda actual', () => {
+  const app = fs.readFileSync(new URL('../public/static/app/app.js', import.meta.url), 'utf8');
+  const buscador = app.slice(app.indexOf('function Buscador('), app.indexOf('return html`<div className="modal modal-buscador"'));
+  assert.match(buscador, /if \(vigente\) setRes\(datos\.resultados\)/);
+  assert.match(buscador, /return \(\) => \{ vigente = false; clearTimeout\(t\); \}/);
+});

@@ -349,11 +349,15 @@ function AsociarCodigo({ codigo, onAsociado }) {
   const [error, setError] = useState('');
   useEffect(() => {
     if (q.trim().length < 2) { setRes(null); return undefined; }
+    let vigente = true;
     const t = setTimeout(async () => {
       setError('');
-      try { setRes((await api('/api/listas/productos/?q=' + encodeURIComponent(q.trim()))).resultados); } catch (e) { setRes(null); setError(e.message); }
+      try {
+        const datos = await api('/api/listas/productos/?q=' + encodeURIComponent(q.trim()));
+        if (vigente) setRes(datos.resultados);
+      } catch (e) { if (vigente) { setRes(null); setError(e.message); } }
     }, 300);
-    return () => clearTimeout(t);
+    return () => { vigente = false; clearTimeout(t); };
   }, [q]);
   const asociar = async (p) => {
     setError('');
@@ -403,13 +407,18 @@ function Buscador({ titulo, onElegir, onCerrar }) {
   }, []);
   useEffect(() => {
     if (q.trim().length < 2) { setRes(null); return undefined; }
+    // si el usuario sigue escribiendo, la respuesta de una busqueda anterior se ignora (si no, la tapa)
+    let vigente = true;
     const t = setTimeout(async () => {
       setCargando(true);
       setError('');
-      try { setRes((await api('/api/listas/productos/?q=' + encodeURIComponent(q.trim()))).resultados); } catch (e) { setRes(null); setError(e.message); }
-      setCargando(false);
+      try {
+        const datos = await api('/api/listas/productos/?q=' + encodeURIComponent(q.trim()));
+        if (vigente) setRes(datos.resultados);
+      } catch (e) { if (vigente) { setRes(null); setError(e.message); } }
+      if (vigente) setCargando(false);
     }, 300);
-    return () => clearTimeout(t);
+    return () => { vigente = false; clearTimeout(t); };
   }, [q]);
   return html`<div className="modal modal-buscador" ref=${capa}><div className="modal-in">
     <div className="buscar-fijo">
