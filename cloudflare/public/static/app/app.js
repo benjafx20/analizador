@@ -384,26 +384,45 @@ function Buscador({ titulo, onElegir, onCerrar }) {
   const codigoLimpio = q.replace(/\s/g, '');
   const esCodigo = /^\d{6,}$/.test(codigoLimpio);
   const capa = useRef(null);
+  const campo = useRef(null);
+  // Fondo bloqueado mientras el buscador está abierto. En iPhone «overflow: hidden» no basta: al enfocar el campo
+  // el navegador desplazaba la página de atrás y el buscador se veía descuadrado hasta que el teclado terminaba de abrir.
   useEffect(() => {
-    const overflowAnterior = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = overflowAnterior; };
+    const body = document.body;
+    const y = window.scrollY;
+    const anterior = { overflow: body.style.overflow, position: body.style.position, top: body.style.top, width: body.style.width };
+    Object.assign(body.style, { overflow: 'hidden', position: 'fixed', top: `-${y}px`, width: '100%' });
+    return () => { Object.assign(body.style, anterior); window.scrollTo(0, y); };
   }, []);
-  // En el celular el teclado tapa la mitad de abajo de la pantalla: la ventana se ajusta a la parte visible
-  // (visualViewport) para que el buscador y sus resultados queden siempre sobre el teclado.
+  // En el celular el teclado tapa la mitad de abajo de la pantalla: la capa se ajusta a la parte visible
+  // (visualViewport). Mientras el teclado se anima llegan decenas de eventos: se aplica uno por cuadro y solo si el
+  // valor cambió (antes cada evento movía la capa y alternaba su forma, y se veía abrir, cerrar y parpadear).
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv || !capa.current) return undefined;
+    let cuadro = 0;
+    let previo = '';
     const ajustar = () => {
+      cuadro = 0;
       if (!capa.current) return;
-      capa.current.style.top = `${vv.offsetTop}px`;
-      capa.current.style.height = `${vv.height}px`;
-      capa.current.classList.toggle('con-teclado', vv.height < window.innerHeight * 0.85);
+      const top = `${Math.round(vv.offsetTop)}px`;
+      const alto = `${Math.round(vv.height)}px`;
+      if (top + alto === previo) return;
+      previo = top + alto;
+      capa.current.style.top = top;
+      capa.current.style.height = alto;
     };
+    const pedir = () => { if (!cuadro) cuadro = requestAnimationFrame(ajustar); };
     ajustar();
-    vv.addEventListener('resize', ajustar);
-    vv.addEventListener('scroll', ajustar);
-    return () => { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); };
+    vv.addEventListener('resize', pedir);
+    vv.addEventListener('scroll', pedir);
+    return () => { cancelAnimationFrame(cuadro); vv.removeEventListener('resize', pedir); vv.removeEventListener('scroll', pedir); };
+  }, []);
+  // El foco va después de que el buscador ya está dibujado y sin desplazar la página: con autoFocus el teclado
+  // empezaba a abrir antes de que existiera la capa.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => { try { campo.current?.focus({ preventScroll: true }); } catch { campo.current?.focus(); } });
+    return () => cancelAnimationFrame(id);
   }, []);
   useEffect(() => {
     if (q.trim().length < 2) { setRes(null); return undefined; }
@@ -424,7 +443,7 @@ function Buscador({ titulo, onElegir, onCerrar }) {
     <div className="buscar-fijo">
     <div className="modal-cab"><strong>${titulo}</strong><button className="link" onClick=${onCerrar}>Cerrar ✕</button></div>
     <div className="buscar-fila">
-      <input autoFocus placeholder="Ej.: lápiz azul, o escriba el código de barras" value=${q} onInput=${(e) => setQ(e.target.value)} />
+      <input ref=${campo} placeholder="Ej.: lápiz azul, o escriba el código de barras" value=${q} onInput=${(e) => setQ(e.target.value)} />
       <button className="btn sec cam" onClick=${() => setEscaneando(true)}>📷 Código</button>
     </div>
     </div>
