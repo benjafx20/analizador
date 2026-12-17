@@ -48,7 +48,9 @@ async function consultarLote(url, token, productos, fetcher) {
     if (result.found && (!Number.isSafeInteger(result.stock) || result.stock < 0 || typeof result.active !== "boolean")) {
       throw new StockPosError("El POS devolvió datos de stock inválidos.");
     }
-    return result;
+    // Precio de venta del POS (opcional): «precio» en el POS Django, «price_clp» en el POS de Cloudflare.
+    const precio = result.precio ?? result.price_clp;
+    return { ...result, precio: Number.isSafeInteger(precio) && precio >= 0 ? precio : null };
   });
 }
 
@@ -103,6 +105,8 @@ export async function consultarStockPos(env, productos) {
       delete product._posBarcode;
       if (result.found) {
         product.stock_pos = result.stock;
+        // La caja cobra con su propio precio: se usa ese para que el total cotizado sea el mismo.
+        if (result.precio !== null && result.precio !== undefined) product.precio = result.precio;
         product.stock = result.active ? result.stock : 0;
         product.stock_pos_available = result.active;
         product.stock_pos_reason = result.active ? null : "inactive";

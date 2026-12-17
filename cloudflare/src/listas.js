@@ -152,10 +152,16 @@ export async function serializarLista(env, listaId, { conStock = true } = {}) {
   });
   const productos = lineas.filter((linea) => linea.producto).map((linea) => linea.producto);
   const productosActualizados = conStock ? await sincronizarStockPos(env, productos) : productos;
+  if (conStock) await guardarPreciosPos(env, productos, productosActualizados);
   let productoIndex = 0;
-  lineas = lineas.map((linea) => linea.producto
-    ? { ...linea, producto: productosActualizados[productoIndex++] }
-    : linea);
+  total = 0;
+  lineas = lineas.map((linea) => {
+    if (!linea.producto) return linea;
+    const producto = productosActualizados[productoIndex++];
+    const subtotal = producto.precio * linea.cantidad;   // con el precio del POS, si lo informó
+    total += subtotal;
+    return { ...linea, producto, subtotal };
+  });
   return {
     lista_id: lista.id, origen: lista.reutilizada_de ? 'REUTILIZADA' : lista.origen, estado: lista.estado, gama: 'ECONOMICA', guardada: Boolean(lista.guardada),
     nombre: lista.nombre, categoria: lista.categoria, anio_escolar: lista.anio_escolar, colegio: lista.colegio, curso: lista.curso,
@@ -461,12 +467,47 @@ export async function reutilizarLista(env, listaId, vendedorId) {
 }
 
 // ---------------------------------------------------------------- ticket y boleta de cotización
+/** Guarda en el catálogo local el precio que informó el POS, para que la edición y la boleta usen el mismo. */
+async function guardarPreciosPos(env, antes, despues) {
+  const cambios = despues.flatMap((p, i) => p.stock_pos_verified && Number.isSafeInteger(p.precio) && p.precio !== antes[i].precio
+    ? [env.DB.prepare('UPDATE producto SET precio = ? WHERE id = ?').bind(p.precio, p.id)] : []);
+  if (cambios.length) await env.DB.batch(cambios);
+}
+
+const MOTIVO_POS = { not_found: 'no existe en el POS', missing_identifier: 'no tiene SKU ni código de barras', inactive: 'está inactivo en el POS' };
+
+/** Revisa en el POS, antes de emitir el ticket, que cada producto exista, esté activo y alcance el stock (sumando
+ *  las líneas repetidas). Si algo no alcanza el ticket no se genera: el POS lo descartaría al importarlo y la caja
+ *  cobraría menos productos que los cotizados. Devuelve el precio vigente del POS por producto. */
+async function validarContraPos(env, lineas) {
+  if (!env.POS_API_URL) return new Map(lineas.map((l) => [l.producto_id, l.precio]));
+  const porProducto = new Map();
+  for (const l of lineas) {
+    const actual = porProducto.get(l.producto_id) ?? { id: l.producto_id, sku: l.sku, codigo_barras: l.codigo_barras, nombre: l.nombre, precio: l.precio, cantidad: 0 };
+    actual.cantidad += l.cantidad;
+    porProducto.set(l.producto_id, actual);
+  }
+  const productos = [...porProducto.values()];
+  const enPos = await sincronizarStockPos(env, productos);
+  await guardarPreciosPos(env, productos, enPos);
+  const problemas = enPos.flatMap((p, i) => {
+    const nombre = reparar(productos[i].nombre);
+    if (!p.stock_pos_available) return [`${nombre}: ${MOTIVO_POS[p.stock_pos_reason] ?? 'no está disponible en el POS'}.`];
+    if (p.stock < productos[i].cantidad) return [`${nombre}: se piden ${productos[i].cantidad} y el POS tiene ${p.stock}.`];
+    return [];
+  });
+  if (problemas.length) throw new HttpError(422, ['No se generó el ticket: el POS no puede vender estos productos. Cámbialos o ajusta la cantidad.', ...problemas]);
+  return new Map(enPos.map((p) => [p.id, p.precio]));
+}
+
 export async function generarTicket(env, vendedorId, listaId, referencia = '') {
   if (!await listaDelVendedor(env, listaId, vendedorId)) throw new HttpError(404, 'Lista no encontrada');
-  const lineas = (await env.DB.prepare(`
-    SELECT d.cantidad, p.id AS producto_id, p.precio FROM detalle_lista d JOIN producto p ON p.id = d.producto_id WHERE d.lista_id = ? ORDER BY d.id
+  let lineas = (await env.DB.prepare(`
+    SELECT d.cantidad, p.id AS producto_id, p.precio, p.sku, p.codigo_barras, p.nombre FROM detalle_lista d JOIN producto p ON p.id = d.producto_id WHERE d.lista_id = ? ORDER BY d.id
   `).bind(listaId).all()).results ?? [];
   if (!lineas.length) throw new HttpError(422, ['La lista no tiene productos para cotizar.']);
+  const preciosPos = await validarContraPos(env, lineas);
+  lineas = lineas.map((l) => ({ ...l, precio: preciosPos.get(l.producto_id) ?? l.precio }));
   if (await env.DB.prepare("SELECT 1 FROM ordenes WHERE lista_id = ? AND estado = 'PAGADA' LIMIT 1").bind(listaId).first()) throw new HttpError(422, ['Esta cotización ya fue cobrada.']);
   const gama = await env.DB.prepare("SELECT id FROM gama WHERE nombre = 'ECONOMICA' COLLATE NOCASE").first() ?? await env.DB.prepare('SELECT id FROM gama ORDER BY id LIMIT 1').first();
   if (!gama) throw new HttpError(409, 'No hay gamas configuradas en el catálogo.');

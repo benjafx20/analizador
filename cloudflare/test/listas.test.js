@@ -224,3 +224,41 @@ test('el redondeo del neto es el de Python (empate al par)', () => {
   assert.equal(pyRoundInt(3.5), 4);
   assert.equal(pyRoundInt(0.5), 0);
 });
+
+// POS simulado: responde stock y precio por SKU, como el POS Django (/api/integracion/stock).
+const conPos = (env, catalogo) => Object.assign(env, {
+  POS_API_URL: 'https://pos.example', POS_INTEGRATION_TOKEN: 't', POS_EXTERNO: '1',
+  POS: { fetch: async (_url, init) => {
+    const { items } = JSON.parse(init.body);
+    return new Response(JSON.stringify({ results: items.map((it, index) => {
+      const p = catalogo[it.sku];
+      return p ? { index, found: true, active: p.active ?? true, stock: p.stock, precio: p.precio } : { index, found: false, reason: 'not_found' };
+    }) }), { status: 200 });
+  } },
+});
+
+test('ticket: no se genera si el POS no tiene stock suficiente, y usa el precio del POS', async (t) => {
+  const { env, db } = nueva();
+  const id = await lista(env);
+  const filas = db.prepare('SELECT p.sku, d.cantidad FROM detalle_lista d JOIN producto p ON p.id = d.producto_id WHERE d.lista_id = ?').all(id);
+  assert.ok(filas.length >= 2);
+  const catalogo = Object.fromEntries(filas.map((f) => [f.sku, { stock: 1000, precio: 100 }]));
+  const corto = filas.find((f) => f.cantidad > 1);
+  catalogo[corto.sku] = { stock: corto.cantidad - 1, precio: 100 };
+  conPos(env, catalogo);
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = env.POS.fetch;   // con POS_EXTERNO = "1" se llama por fetch global
+  t.after(() => { globalThis.fetch = fetchOriginal; });
+  await rechaza(generarTicket(env, 1, id), 422, /el POS tiene/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ordenes').get().n, 0, 'no queda un ticket a medias');
+
+  catalogo[corto.sku] = { stock: corto.cantidad, precio: 100 };
+  const { ordenId, total } = await generarTicket(env, 1, id);
+  const unidades = filas.reduce((s, f) => s + f.cantidad, 0);
+  assert.equal(total, unidades * 100, 'el total usa el precio del POS');
+  assert.equal((await boletaDe(env, { ordenId })).total, unidades * 100);
+  assert.equal((await serializarLista(env, id)).total, unidades * 100, 'la lista muestra el mismo total que el ticket');
+
+  delete catalogo[corto.sku];
+  await rechaza(generarTicket(env, 1, id), 422, /no existe en el POS/);
+});

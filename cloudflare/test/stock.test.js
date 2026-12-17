@@ -93,3 +93,16 @@ test("con POS_EXTERNO = 0 sigue usando el binding del POS de Cloudflare", async 
   await consultarStockPos(env, [{ sku: "A" }]);
   assert.equal(usoBinding, true);
 });
+
+test("usa el precio que informa el POS cuando viene", async () => {
+  const POS = { fetch: async () => new Response(JSON.stringify({ results: [
+    { index: 0, found: true, active: true, stock: 3, precio: 1590 },
+    { index: 1, found: true, active: true, stock: 3 },
+  ] }), { status: 200 }) };
+  const [conPrecio, sinPrecio] = await consultarStockPos(
+    { POS_API_URL: "https://pos.example", POS_INTEGRATION_TOKEN: "t", POS },
+    [{ sku: "A", precio: 1000 }, { sku: "B", precio: 2000 }],
+  );
+  assert.equal(conPrecio.precio, 1590);
+  assert.equal(sinPrecio.precio, 2000);
+});
