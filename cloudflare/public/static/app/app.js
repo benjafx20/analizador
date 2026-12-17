@@ -692,18 +692,24 @@ function Administrador({ user, onSalir, onVentas }) {
   const [product, setProduct] = useState(null);
   const [query, setQuery] = useState('');
   const [synonymTargets, setSynonymTargets] = useState({});
+  const [soloSinClasificar, setSoloSinClasificar] = useState(false);
+  const [catalogo, setCatalogo] = useState({ desde_pos: false, sin_clasificar: 0 });
+  const [sync, setSync] = useState(null);
+  const [sincronizando, setSincronizando] = useState(false);
 
-  const refresh = async () => {
+  const refresh = async (sinClasificar = soloSinClasificar) => {
     const [userRows, articleRows, productRows, synonymRows, auditRows] = await Promise.all([
       api('/api/admin/users'),
       api('/api/admin/catalog/articles'),
-      api(`/api/admin/products?q=${encodeURIComponent(query)}`),
+      api(`/api/admin/products?q=${encodeURIComponent(query)}${sinClasificar ? '&sin_clasificar=1' : ''}`),
       api('/api/admin/synonyms'),
       api('/api/admin/audit?page=1'),
     ]);
     setUsers(userRows.results);
     setArticles(articleRows.results);
     setProducts(productRows.results);
+    setCatalogo({ desde_pos: Boolean(productRows.desde_pos), sin_clasificar: productRows.sin_clasificar || 0 });
+    if (productRows.desde_pos) setSync(await api('/api/admin/catalogo/sincronizar'));
     setSynonyms(synonymRows.results);
     setEvents(auditRows.results);
   };
@@ -772,15 +778,34 @@ function Administrador({ user, onSalir, onVentas }) {
       await refresh();
     } catch (e) { setError(e.message); }
   };
+  const sincronizar = async () => {
+    setSincronizando(true);
+    try {
+      const r = await api('/api/admin/catalogo/sincronizar', { method: 'POST' });
+      setSync(r.estado);
+      setError('');
+      await refresh();
+    } catch (e) { setError(e.message); }
+    setSincronizando(false);
+  };
+  const asignarArticulo = async (item, articuloId) => {
+    if (!articuloId) return;
+    try {
+      await api(`/api/admin/products/${item.id}`, { method: 'PATCH', body: { articulo_id: Number(articuloId) } });
+      setProduct(null);
+      await refresh();
+    } catch (e) { setError(e.message); }
+  };
+  const verSinClasificar = (valor) => { setSoloSinClasificar(valor); refresh(valor).catch((e) => setError(e.message)); };
   const saveProduct = async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
+    if (catalogo.desde_pos) { await asignarArticulo(product, form.elements.articulo_id.value); return; }
     const body = {
       sku: product?.sku || form.elements.sku.value.trim(),
       nombre: form.elements.nombre.value.trim(),
       articulo_id: Number(form.elements.articulo_id.value),
       precio: Number(form.elements.precio.value),
-      stock: Number(form.elements.stock.value),
       marca: form.elements.marca.value.trim(),
       codigo_barras: form.elements.codigo_barras.value.trim(),
       categoria: form.elements.categoria.value.trim(),
@@ -835,27 +860,35 @@ function Administrador({ user, onSalir, onVentas }) {
       </div>
 
       <div className="tarjeta"><h2>Productos del catálogo</h2>
-        <form key=${product?.id || 'new-product'} className="tarjeta" onSubmit=${saveProduct}>
-          <label>SKU<input name="sku" required maxLength="40" defaultValue=${product?.sku || ''} disabled=${Boolean(product)} /></label>
-          <label>Nombre<input name="nombre" required maxLength="150" defaultValue=${product?.nombre || ''} /></label>
-          <label>Artículo<select name="articulo_id" required defaultValue=${String(product?.articulo_id || '')}>
-            <option value="">Selecciona artículo</option>${articles.map((item) => html`<option value=${item.id}>${item.nombre}</option>`)}
+        ${catalogo.desde_pos && html`<div className="tarjeta">
+          <p className="sub">Los productos, precios y stock vienen del POS: se crean y editan allá. Aquí solo se elige el artículo con el que el cotizador los reconoce en las listas. Se sincroniza solo cada 10 minutos.</p>
+          ${sync && html`<p className="sub">Última sincronización: ${sync.ultima_ok ? new Date(sync.ultima_ok).toLocaleString('es-CL') : 'nunca'}${sync.resumen ? ` · ${sync.resumen.total_pos} productos en el POS · ${sync.resumen.creados} nuevos · ${sync.resumen.actualizados} actualizados · ${sync.resumen.desactivados} desactivados` : ''}</p>`}
+          ${sync?.ultimo_error && html`<p className="error">Último error: ${sync.ultimo_error}</p>`}
+          <button className="btn sm" disabled=${sincronizando} onClick=${sincronizar}>${sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
+          <button className="btn sm sec" onClick=${() => verSinClasificar(!soloSinClasificar)}>${soloSinClasificar ? 'Ver todos' : `Sin clasificar (${catalogo.sin_clasificar})`}</button>
+        </div>`}
+        ${(product || !catalogo.desde_pos) && html`<form key=${product?.id || 'new-product'} className="tarjeta" onSubmit=${saveProduct}>
+          ${catalogo.desde_pos
+            ? html`<p><strong>${product.sku} · ${product.nombre}</strong> · ${peso(product.precio)}${product.activo ? '' : ' · Inactivo en el POS'}</p>
+              ${product.articulo_sugerido && html`<p className="sub">Sugerencia de la IA: ${product.articulo_sugerido}</p>`}`
+            : html`<label>SKU<input name="sku" required maxLength="40" defaultValue=${product?.sku || ''} disabled=${Boolean(product)} /></label>
+              <label>Nombre<input name="nombre" required maxLength="150" defaultValue=${product?.nombre || ''} /></label>`}
+          <label>Artículo<select name="articulo_id" required defaultValue=${String((product?.articulo_origen === 'PENDIENTE' ? product?.articulo_sugerido_id : product?.articulo_id) || '')}>
+            <option value="">Selecciona artículo</option>${articles.filter((item) => item.nombre !== 'Sin clasificar').map((item) => html`<option value=${item.id}>${item.nombre}</option>`)}
           </select></label>
-          <label>Precio CLP<input name="precio" type="number" min="0" step="1" required defaultValue=${product?.precio ?? ''} /></label>
-          <label>Stock local de referencia<input name="stock" type="number" min="0" step="1" required defaultValue=${product?.stock ?? ''} /></label>
-          <p className="sub">El stock que se usa para vender y cotizar se consulta en el POS.</p>
-          <label>Marca<input name="marca" maxLength="60" defaultValue=${product?.marca || ''} /></label>
-          <label>Código de barras<input name="codigo_barras" maxLength="30" defaultValue=${product?.codigo_barras || ''} /></label>
-          <label>Categoría<input name="categoria" maxLength="60" defaultValue=${product?.categoria || ''} /></label>
-          <button className="btn">${product ? 'Guardar producto' : 'Crear producto'}</button>
+          ${!catalogo.desde_pos && html`<label>Precio CLP<input name="precio" type="number" min="0" step="1" required defaultValue=${product?.precio ?? ''} /></label>
+            <label>Marca<input name="marca" maxLength="60" defaultValue=${product?.marca || ''} /></label>
+            <label>Código de barras<input name="codigo_barras" maxLength="30" defaultValue=${product?.codigo_barras || ''} /></label>
+            <label>Categoría<input name="categoria" maxLength="60" defaultValue=${product?.categoria || ''} /></label>`}
+          <button className="btn">${catalogo.desde_pos ? 'Guardar artículo' : product ? 'Guardar producto' : 'Crear producto'}</button>
           ${product && html`<button type="button" className="btn sec" onClick=${() => setProduct(null)}>Cancelar edición</button>`}
-        </form>
+        </form>`}
         <form onSubmit=${(e) => { e.preventDefault(); refresh().catch((err) => setError(err.message)); }}>
           <label>Filtrar productos<input value=${query} onInput=${(e) => setQuery(e.target.value)} /></label>
           <button className="btn sm sec">Buscar</button>
         </form>
         ${products.map((item) => html`<button className="op" key=${item.id} onClick=${() => setProduct(item)}>
-          ${item.sku} · ${item.nombre} · ${peso(item.precio)} · Stock local ${item.stock} · Editar
+          ${item.sku} · ${item.nombre} · ${peso(item.precio)} · ${item.articulo_origen === 'PENDIENTE' ? `Sin clasificar${item.articulo_sugerido ? ` (IA sugiere: ${item.articulo_sugerido})` : ''}` : item.articulo}${item.activo ? '' : ' · Inactivo'} · Editar
         </button>`)}
       </div>
 

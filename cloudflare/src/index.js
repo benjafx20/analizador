@@ -1,4 +1,5 @@
 import { handleAdminRoute } from './admin.js';
+import { nombresArticulos, sincronizarCatalogo } from './catalogo.js';
 import {
   HttpError, asociarCodigo, boletaDe, buscarArticulos, buscarProductos, confirmarLista, crearLista, editarLista, generarTicket,
   guardarLista, listaDelVendedor, listasGuardadas, sembrarListasEscolares, reutilizarLista, serializarLista, sincronizarStockPos, validarMetadatos,
@@ -497,6 +498,12 @@ async function dispatch(request, env) {
       return makeTicket(request, env, listId, access.session);
     }
   }
+  if (path === '/api/integracion/articulos' && method === 'GET') {   // el POS los sugiere en el campo «Artículo» del producto
+    const authorized = integrationAuthorized(request, env);
+    if (authorized === null) return fail('La integración con el POS no está configurada.', 503);
+    if (!authorized) return fail('No autorizado.', 401);
+    return json({ articulos: await nombresArticulos(env) });
+  }
     const integrationMatch = path.match(/^\/api\/integracion\/ordenes\/([^/]+)\/(?:(vendida)\/)?$/);
   if (integrationMatch) {
     let ticket;
@@ -552,6 +559,12 @@ export default {
       console.error('Unhandled analyzer API error', error);
       return json({ detalle: 'Error interno del servidor' }, 500);
     }
+  },
+  // Cron de wrangler.toml ([triggers]): trae el catálogo del POS cada 10 minutos.
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(sincronizarCatalogo(env).then((r) => {
+      if (r && r.ok === false) console.warn('Sincronización del catálogo:', r.error);
+    }));
   },
 };
 

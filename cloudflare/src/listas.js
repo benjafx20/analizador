@@ -5,6 +5,7 @@ import { elegirProducto, emparejarLinea, MAX_CANDIDATOS } from './buscador.js';
 import { traducir } from './vocabulario.js';
 import { elegirArticulos, eleccionActiva } from './elector.js';
 import { consultarStockPos, StockPosError } from './stock.js';
+import { ARTICULO_SIN_CLASIFICAR } from './catalogo.js';
 import { CATEGORIA_LISTAS_ESCOLARES, LISTAS_ESCOLARES } from './listas_semilla.js';
 
 export class HttpError extends Error {
@@ -67,11 +68,12 @@ async function obtenerOCrear(env, tabla, columnas, valores) {
 
 // ---------------------------------------------------------------- creación de listas
 export async function crearLista(env, vendedorId, textos, origen, metadatos = validarMetadatos({})) {
-  const articulos = ((await env.DB.prepare('SELECT id, nombre FROM articulo ORDER BY id').all()).results ?? []).map((r) => [r.id, r.nombre]);
+  // «Sin clasificar» no es un tipo de producto: sus productos no se ofrecen solos hasta que alguien los clasifique.
+  const articulos = ((await env.DB.prepare('SELECT id, nombre FROM articulo WHERE nombre <> ? ORDER BY id').bind(ARTICULO_SIN_CLASIFICAR).all()).results ?? []).map((r) => [r.id, r.nombre]);
   const sinonimos = new Map(((await env.DB.prepare('SELECT texto, articulo_id FROM sinonimos WHERE aprobado = 1').all()).results ?? []).map((r) => [r.texto, r.articulo_id]));
   // productos de cada articulo, del mas barato al mas caro: se elige el que mejor calza con la linea (elegirProducto)
   const productosDe = new Map();
-  for (const r of (await env.DB.prepare('SELECT articulo_id, id, nombre FROM producto ORDER BY articulo_id, precio, id').all()).results ?? []) {
+  for (const r of (await env.DB.prepare('SELECT articulo_id, id, nombre FROM producto WHERE activo = 1 ORDER BY articulo_id, precio, id').all()).results ?? []) {
     if (!productosDe.has(r.articulo_id)) productosDe.set(r.articulo_id, []);
     productosDe.get(r.articulo_id).push([r.id, r.nombre]);
   }
@@ -188,10 +190,10 @@ export async function buscarProductos(env, q, limite = 30) {
   const sinEspacios = q.replace(/ /g, '');
   if (/^\d+$/.test(sinEspacios) && sinEspacios.length >= 6) {
     const filas = (await env.DB.prepare(`${PRODUCTO_SQL}
-      WHERE instr(p.codigo_barras, ?) > 0 OR p.id IN (SELECT producto_id FROM codigo_asociado WHERE codigo = ?) ORDER BY p.precio, p.id LIMIT ?`).bind(sinEspacios, sinEspacios, limite).all()).results ?? [];
+      WHERE p.activo = 1 AND (instr(p.codigo_barras, ?) > 0 OR p.id IN (SELECT producto_id FROM codigo_asociado WHERE codigo = ?)) ORDER BY p.precio, p.id LIMIT ?`).bind(sinEspacios, sinEspacios, limite).all()).results ?? [];
     return sincronizarStockPos(env, filas.map((p) => productoDict(p, asociados)));
   }
-  const productos = (await env.DB.prepare(`${PRODUCTO_SQL} ORDER BY p.id`).all()).results ?? [];
+  const productos = (await env.DB.prepare(`${PRODUCTO_SQL} WHERE p.activo = 1 ORDER BY p.id`).all()).results ?? [];
   const elegidos = filtrarPorPalabras(q, productos.map((p) => [p, reparar(p.nombre)])).slice(0, limite);
   return sincronizarStockPos(env, elegidos.map((p) => productoDict(p, asociados)));
 }
@@ -241,7 +243,7 @@ export function filtrarPorPalabras(q, items) {
 export async function buscarArticulos(env, q, limite = 5, minimo = 0.4) {
   q = String(q ?? '').trim();
   if (q.length < 2) return [];
-  const articulos = (await env.DB.prepare('SELECT id, nombre FROM articulo ORDER BY id').all()).results ?? [];
+  const articulos = (await env.DB.prepare('SELECT id, nombre FROM articulo WHERE nombre <> ? ORDER BY id').bind(ARTICULO_SIN_CLASIFICAR).all()).results ?? [];
   return articulos.map((a) => [similitud(q, a.nombre), a]).sort((x, y) => y[0] - x[0]).slice(0, limite).filter(([s]) => s >= minimo)
     .map(([s, a]) => ({ id: a.id, nombre: a.nombre, puntaje: Math.round(s * 100) / 100 }));
 }
@@ -272,6 +274,7 @@ export async function editarLista(env, listaId, { lineas = [], omitidas = [], ag
   const estados = new Map();
   for (const id of omitirIds) sentencias.push(env.DB.prepare('DELETE FROM detalle_lista WHERE lista_id = ? AND id = ?').bind(listaId, id));
   const omitidasSet = new Set(omitirIds);
+  const sinClasificar = (await env.DB.prepare('SELECT id FROM articulo WHERE nombre = ?').bind(ARTICULO_SIN_CLASIFICAR).first())?.id ?? null;
   for (const cambio of lineas) {
     const id = positivoOError(cambio?.id);
     let detalle = estados.get(id) ?? await env.DB.prepare('SELECT id, texto_original, producto_id, articulo_id, producto_fijado, estado, confianza, cantidad FROM detalle_lista WHERE id = ? AND lista_id = ?').bind(id, listaId).first();
@@ -284,7 +287,7 @@ export async function editarLista(env, listaId, { lineas = [], omitidas = [], ag
     if (cambioProducto || cambio.confirmar) {
       detalle.producto_fijado = 1; detalle.estado = 'CORREGIDO'; detalle.confianza = 1;
       const analizada = analizarLinea(detalle.texto_original);
-      if (analizada && detalle.articulo_id && detalle.texto_original !== 'Agregado por el vendedor') {
+      if (analizada && detalle.articulo_id && detalle.articulo_id !== sinClasificar && detalle.texto_original !== 'Agregado por el vendedor') {
         sentencias.push(env.DB.prepare('INSERT OR IGNORE INTO sinonimos(texto, articulo_id, aprobado) VALUES(?, ?, 0)').bind(normalizar(analizada[1]).slice(0, 120), detalle.articulo_id));
       }
     }
@@ -405,7 +408,7 @@ export async function sembrarListasEscolares(env, vendedorId) {
     env.DB.prepare(`
       INSERT INTO detalle_lista(lista_id, texto_original, cantidad, articulo_id, producto_id, estado, confianza)
       SELECT l.id, j.t, j.c, a.id,
-             (SELECT p.id FROM producto p WHERE p.articulo_id = a.id ORDER BY p.precio, p.id LIMIT 1),
+             (SELECT p.id FROM producto p WHERE p.articulo_id = a.id AND p.activo = 1 ORDER BY p.precio, p.id LIMIT 1),
              CASE WHEN a.id IS NULL THEN 'NO_ENCONTRADO' ELSE j.e END, CASE WHEN a.id IS NULL THEN 0 ELSE j.f END
       FROM (SELECT key AS k, json_extract(value, '$.n') AS n, json_extract(value, '$.t') AS t, json_extract(value, '$.c') AS c,
                    json_extract(value, '$.a') AS an, json_extract(value, '$.e') AS e, json_extract(value, '$.f') AS f FROM json_each(?)) j

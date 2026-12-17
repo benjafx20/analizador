@@ -134,3 +134,16 @@ curl -X POST https://URL-DEL-POS-DJANGO/api/integracion/stock \
 curl https://libreria-analizador-api.yoposisi277.workers.dev/api/integracion/ordenes/T-0001/ \
   -H "Authorization: Bearer TOKEN"
 ```
+
+## 7. Catálogo único (el POS manda)
+
+Desde esta versión el POS es el dueño de los productos. El cotizador se sincroniza solo cada 10 minutos
+(`[triggers] crons` en `wrangler.toml`) y con el botón **Sincronizar ahora** del Admin.
+
+- El POS expone `GET {URL_POS}/api/integracion/catalogo?pagina=N` (token Bearer, páginas de 500) con
+  `sku, codigo_barras, nombre, precio, stock, activo, categoria, marca, articulo`.
+- El cotizador expone `GET {URL_COTIZADOR}/api/integracion/articulos` (token Bearer) para el campo «Artículo» del POS.
+- Productos que desaparecen del POS quedan inactivos (no se borran). Los inactivos no se ofrecen en las cotizaciones.
+- Artículo: si el POS trae uno que existe en el cotizador, se usa; si no, se conserva el que ya tenía; si es nuevo,
+  Gemini lo clasifica (confianza alta) o queda en **Sin clasificar** con su sugerencia para confirmarlo en el Admin.
+- Si el POS falla o devuelve un catálogo vacío, no se cambia nada y el error queda visible en el Admin.

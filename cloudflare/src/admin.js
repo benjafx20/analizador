@@ -1,4 +1,5 @@
 import { makePasswordHash as passwordHash } from "./passwords.js";
+import { ARTICULO_SIN_CLASIFICAR, catalogoDesdePos, estadoSincronizacion, sincronizarCatalogo } from "./catalogo.js";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -163,6 +164,8 @@ async function lookupRoute(request, env, actor, method, path, kind) {
     }
     if (method === "PATCH" && match[1]) {
       const id = Number(match[1]);
+      const current = await env.DB.prepare(`SELECT nombre FROM ${definition.table} WHERE id = ?`).bind(id).first();
+      if (kind === "articles" && current?.nombre === ARTICULO_SIN_CLASIFICAR) return fail(409, "Ese artículo es reservado y no se puede renombrar.");
       const updated = await env.DB.prepare(
         `UPDATE ${definition.table} SET nombre = ? WHERE id = ? RETURNING id, nombre`,
       ).bind(name, id).first();
@@ -178,19 +181,51 @@ async function lookupRoute(request, env, actor, method, path, kind) {
   }
 }
 
+const PRODUCT_COLUMNS = "product.id, product.sku, product.nombre, product.articulo_id, article.nombre AS articulo, product.gama_id, range.nombre AS gama, product.precio, product.marca, product.codigo_barras, product.categoria, product.activo, product.articulo_origen, product.articulo_sugerido_id, suggested.nombre AS articulo_sugerido";
+const PRODUCT_FROM = "FROM producto product JOIN articulo article ON article.id = product.articulo_id JOIN gama range ON range.id = product.gama_id LEFT JOIN articulo suggested ON suggested.id = product.articulo_sugerido_id";
+
+async function catalogSyncRoute(request, env, actor, method, path) {
+  if (path !== "/api/admin/catalogo/sincronizar") return null;
+  if (method === "GET") return json(await estadoSincronizacion(env));
+  if (method !== "POST") return fail(405, "Método no permitido.");
+  if (!catalogoDesdePos(env)) return fail(409, "La sincronización con el POS no está configurada.");
+  const result = await sincronizarCatalogo(env);
+  await audit(env.DB, request, actor, "catalogo_sincronizado", null, result);
+  return json({ ...result, estado: await estadoSincronizacion(env) }, result.ok ? 200 : 502);
+}
+
 async function productsRoute(request, env, actor, method, path) {
   const match = path.match(/^\/api\/admin\/products(?:\/(\d+))?$/);
   if (!match) return null;
   const id = match[1] ? Number(match[1]) : null;
+  const fromPos = catalogoDesdePos(env);
   if (method === "GET" && !id) {
-    const query = new URL(request.url).searchParams.get("q")?.trim().slice(0, 100) ?? "";
+    const params = new URL(request.url).searchParams;
+    const query = params.get("q")?.trim().slice(0, 100) ?? "";
+    const pending = params.get("sin_clasificar") === "1";
     const { results } = await env.DB.prepare(
-      "SELECT product.id, product.sku, product.nombre, product.articulo_id, article.nombre AS articulo, product.gama_id, range.nombre AS gama, product.precio, product.stock, product.marca, product.codigo_barras, product.categoria FROM producto product JOIN articulo article ON article.id = product.articulo_id JOIN gama range ON range.id = product.gama_id WHERE ? = '' OR product.nombre LIKE '%' || ? || '%' COLLATE NOCASE OR product.sku LIKE '%' || ? || '%' COLLATE NOCASE ORDER BY product.nombre COLLATE NOCASE LIMIT 200",
-    ).bind(query, query, query).all();
-    return json({ results: results ?? [] });
+      `SELECT ${PRODUCT_COLUMNS} ${PRODUCT_FROM} WHERE (? = '' OR product.nombre LIKE '%' || ? || '%' COLLATE NOCASE OR product.sku LIKE '%' || ? || '%' COLLATE NOCASE) AND (? = 0 OR (product.articulo_origen = 'PENDIENTE' AND product.activo = 1)) ORDER BY product.activo DESC, product.nombre COLLATE NOCASE LIMIT 200`,
+    ).bind(query, query, query, pending ? 1 : 0).all();
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM producto WHERE articulo_origen = 'PENDIENTE' AND activo = 1").first();
+    return json({ results: results ?? [], desde_pos: fromPos, sin_clasificar: Number(count?.n ?? 0) });
   }
   let body;
   try { body = await bodyJson(request); } catch (error) { return fail(400, error.message); }
+  if (fromPos) {
+    // Con el POS conectado los productos se crean y editan allá; aquí solo se elige el artículo.
+    if (method === "POST" && !id) return fail(409, "Los productos se crean en el POS y llegan solos en la próxima sincronización.");
+    if (method !== "PATCH" || !id) return fail(405, "Método no permitido.");
+    let articleId;
+    try { articleId = integer(body.articulo_id, "El artículo", 1); } catch (error) { return fail(400, error.message); }
+    const article = await env.DB.prepare("SELECT id, nombre FROM articulo WHERE id = ?").bind(articleId).first();
+    if (!article || article.nombre === ARTICULO_SIN_CLASIFICAR) return fail(400, "El artículo seleccionado no existe.");
+    const updated = await env.DB.prepare(
+      "UPDATE producto SET articulo_id = ?, articulo_origen = 'MANUAL', articulo_sugerido_id = NULL WHERE id = ? RETURNING id",
+    ).bind(articleId, id).first();
+    if (!updated) return fail(404, "Producto no encontrado.");
+    await audit(env.DB, request, actor, "producto_articulo_asignado", id, { articulo_id: articleId });
+    return json({ id, articulo_id: articleId, articulo_origen: "MANUAL" });
+  }
   let product;
   try {
     product = {
@@ -200,7 +235,6 @@ async function productsRoute(request, env, actor, method, path) {
       // La gama ya no la elige nadie: se resuelve siempre al valor interno único, aunque el cliente envíe otra cosa.
       gama_id: await defaultGamaId(env),
       precio: integer(body.precio, "El precio", 0, 2_147_483_647),
-      stock: integer(body.stock, "El stock", 0, 2_147_483_647),
       marca: typeof body.marca === "string" ? body.marca.trim().slice(0, 60) : "",
       codigo_barras: typeof body.codigo_barras === "string" ? body.codigo_barras.trim().slice(0, 30) : "",
       categoria: typeof body.categoria === "string" ? body.categoria.trim().slice(0, 60) : "",
@@ -212,15 +246,16 @@ async function productsRoute(request, env, actor, method, path) {
   if (!refs?.ok) return fail(400, "El artículo seleccionado no existe.");
   try {
     if (method === "POST" && !id) {
+      // Sin POS conectado (desarrollo) el stock local no se usa: queda en 0.
       const created = await env.DB.prepare(
-        "INSERT INTO producto (sku, nombre, articulo_id, gama_id, precio, stock, marca, codigo_barras, categoria) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        "INSERT INTO producto (sku, nombre, articulo_id, gama_id, precio, marca, codigo_barras, categoria, stock, articulo_origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'MANUAL') RETURNING id",
       ).bind(...Object.values(product)).first();
       await audit(env.DB, request, actor, "producto_creado", created.id, product);
       return json({ id: created.id, ...product }, 201);
     }
     if (method === "PATCH" && id) {
       const updated = await env.DB.prepare(
-        "UPDATE producto SET sku = ?, nombre = ?, articulo_id = ?, gama_id = ?, precio = ?, stock = ?, marca = ?, codigo_barras = ?, categoria = ? WHERE id = ? RETURNING id",
+        "UPDATE producto SET sku = ?, nombre = ?, articulo_id = ?, gama_id = ?, precio = ?, marca = ?, codigo_barras = ?, categoria = ?, articulo_origen = 'MANUAL', articulo_sugerido_id = NULL WHERE id = ? RETURNING id",
       ).bind(...Object.values(product), id).first();
       if (!updated) return fail(404, "Producto no encontrado.");
       await audit(env.DB, request, actor, "producto_editado", id, product);
@@ -327,6 +362,8 @@ export async function handleAdminRoute(request, env, actor) {
   if (articles) return articles;
   const ranges = await lookupRoute(request, env, actor, method, path, "ranges");
   if (ranges) return ranges;
+  const sync = await catalogSyncRoute(request, env, actor, method, path);
+  if (sync) return sync;
   const products = await productsRoute(request, env, actor, method, path);
   if (products) return products;
   return await synonymsRoute(request, env, actor, method, path) ?? fail(404, "Ruta de administración no implementada.");
